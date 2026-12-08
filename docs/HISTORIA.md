@@ -14,8 +14,10 @@ plan – [ROADMAP.md](ROADMAP.md).
   hasłem wpisanym w przeglądarce – agent pobrał wersję po ok. 1 min, odszyfrował hasło i zalogował się (IDLE, 27 wiadomości
   w oknie 7 dni); reguła próbna dodana w panelu – następna wersja po ok. 1 min, pętla konta od nowa z ponownym przeglądem
   wstecznym.
-- Reguła dostała tekst „ /o2.pl” (spacja i ukośnik z przykładu w podpowiedzi) zamiast „o2.pl”, więc nic nie trafiła –
-  podpowiedź pola tekstu zmieniona, pod polem podgląd na żywo „Szukany tekst: „␣/o2.pl”” ze spacjami na brzegach jako ␣.
+- Reguła próbna „Nadawca zawiera” z frazą „ /o2.pl” (typowa dla spamu – użytkownik) nic nie trafiła: w 7 dniach takiego
+  nadawcy nie było. Na próbę zmieniona na „o2.pl” trafiła od razu zwykłą wiadomość od nadawcy z adresem w o2.pl – dlatego
+  w regule zostaje fraza z ukośnikiem. Przy okazji podpowiedź pola tekstu bez przykładu „ /o2” i podgląd na żywo
+  „Szukany tekst: „␣/o2.pl”” – spacje na brzegach widać przed zapisem.
 - o2 zerwało IDLE 47 s po połączeniu („połączenie zostało gwałtownie zamknięte”) – nowe połączenie udało się od razu.
 
 ## 2026-12-08 – etap 4: panel WWW
