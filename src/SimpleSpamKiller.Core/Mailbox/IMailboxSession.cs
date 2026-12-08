@@ -64,4 +64,13 @@ public interface IMailboxSession : IAsyncDisposable
 
     /// <summary>Oznacza wiadomości jako przeczytane.</summary>
     Task MarkSeenAsync(IReadOnlyList<uint> uids, CancellationToken cancellationToken);
+
+    /// <summary>Czy serwer ma IMAP IDLE (bez niego <see cref="WaitForNewMailAsync"/> odpytuje serwer poleceniem NOOP).</summary>
+    bool SupportsIdle { get; }
+
+    /// <summary>
+    /// Czeka (IDLE na otwartych Odebranych) na nową pocztę najwyżej <paramref name="maxWait"/>: true – przyszła nowa
+    /// wiadomość, false – minął czas. Inne zmiany (flagi, usunięcia) nie kończą czekania.
+    /// </summary>
+    Task<bool> WaitForNewMailAsync(TimeSpan maxWait, CancellationToken cancellationToken);
 }

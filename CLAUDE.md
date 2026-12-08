@@ -15,19 +15,26 @@ dotnet build SimpleSpamKiller.slnx -c Release
 dotnet test --solution SimpleSpamKiller.slnx -c Release        # xunit.v3 na Microsoft Testing Platform (global.json)
 dotnet run --project src/SimpleSpamKiller.Agent -- --help
 dotnet run --project src/SimpleSpamKiller.Agent -- check --config local/dev-config.json --dry-run   # jedno sprawdzenie, tylko odczyt
+dotnet run --project src/SimpleSpamKiller.Agent -- run --config local/run-config.json --data local/run --minutes 5 --verbose   # praca ciągła
+dotnet run --project src/SimpleSpamKiller.Agent -- mail-preview --sample --out local/preview/raport.html   # wygląd raportu, bez wysyłania
 $env:SSK_IMAP_TESTS='1'; dotnet test --solution SimpleSpamKiller.slnx -c Release   # z próbami na żywo (local/test-account.json)
 ```
 
 Próby na żywo wkładają wiadomości do Odebranych konta testowego (IMAP APPEND), nic nie wysyłają i sprzątają po sobie;
-reguła „oznacz stare jako przeczytane” oznacza przy tym stare nieprzeczytane wiadomości konta testowego. `check` bez
-`--dry-run` naprawdę przenosi wiadomości – na kontach innych niż testowe tylko na prośbę użytkownika.
+reguła „oznacz stare jako przeczytane” oznacza przy tym stare nieprzeczytane wiadomości konta testowego. **Wyszukiwanie
+IMAP w o2 nie dopasowuje fragmentu nagłówka** (np. części Message-ID) – szukaj pełną wartością albo po stronie klienta w
+kopertach. `check` i `run` bez `--dry-run` naprawdę przenoszą wiadomości – na kontach innych niż testowe tylko na prośbę
+użytkownika.
 
 ## Mapa
 
 - `src/SimpleSpamKiller.Core` – logika bez wejścia/wyjścia: `Config` (model, `LocalConfigLoader`, `MailProviders`),
   `Rules` (`RuleCatalog` – definicje; identyfikatorów nie zmieniaj, `RuleSet`, `TextMatch`), `Mailbox` (interfejsy
-  skrzynki), `Checking` (`AccountChecker` – jedno sprawdzenie konta); `AppInfo` (wersja z `Directory.Build.props`).
-- `src/SimpleSpamKiller.Mail` – MailKit 5 (`ImapMailboxConnector`/`ImapMailboxSession`; później SMTP Gmail). `src/SimpleSpamKiller.Data` – SQLite agenta.
+  skrzynki), `Checking` (`AccountChecker` – jedno sprawdzenie konta), `Agent` (`AgentHost` – praca ciągła,
+  `AccountWorker` – pętla konta z IDLE i ponowieniami, `AgentStatus`, `IAgentStore`), `Reports` (`ReportService` –
+  harmonogram i wysyłka, `DailyReportBuilder` – HTML pod telefon, `ReportSamples`); `AppInfo`.
+- `src/SimpleSpamKiller.Mail` – MailKit 5 (`ImapMailboxConnector`/`ImapMailboxSession` z IDLE, `GmailReportSender`).
+- `src/SimpleSpamKiller.Data` – `SqliteAgentStore` (schemat w `user_version`; zmiana schematu = nowa wersja z migracją). `src/SimpleSpamKiller.Data` – SQLite agenta.
 - `src/SimpleSpamKiller.Cloud` – klient Supabase agenta. `src/SimpleSpamKiller.Cloud.Admin` – narzędzia właściciela (Npgsql).
 - `src/SimpleSpamKiller.Agent` – CLI `simplespamkiller`.
 - `tests/SimpleSpamKiller.Tests` – testy na atrapach (`Fakes.cs`: skrzynka, wiadomość, zegar), próby na żywo

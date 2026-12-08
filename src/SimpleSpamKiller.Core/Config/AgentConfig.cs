@@ -9,10 +9,29 @@ namespace SimpleSpamKiller.Core.Config;
 public sealed record AgentConfig(
     IReadOnlyList<AccountConfig> Accounts,
     IReadOnlyList<RuleInstanceConfig> Rules,
-    int LookBackDays)
+    int LookBackDays,
+    ReportConfig? Report = null,
+    GmailConfig? Gmail = null)
 {
     /// <summary>Domyślne okno przeglądu wstecznego (dni).</summary>
     public const int DefaultLookBackDays = 7;
+}
+
+/// <summary>Raport dzienny: pora (w strefie <paramref name="TimeZoneId"/>) i odbiorcy.</summary>
+public sealed record ReportConfig(TimeOnly Time, string TimeZoneId, IReadOnlyList<string> Recipients)
+{
+    public static readonly TimeOnly DefaultTime = new(23, 55);
+
+    public const string DefaultTimeZoneId = "Europe/Warsaw";
+
+    public TimeZoneInfo TimeZone => TimeZoneInfo.FindSystemTimeZoneById(TimeZoneId);
+}
+
+/// <summary>Konto Gmail nadawcy raportu i jego hasło aplikacji (w pamięci; w chmurze tylko szyfrogram).</summary>
+public sealed record GmailConfig(string Address, string AppPassword)
+{
+    /// <summary>Bez hasła – do wypisywania i dzienników.</summary>
+    public override string ToString() => Address;
 }
 
 /// <summary>Pilnowana skrzynka.</summary>

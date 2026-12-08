@@ -57,8 +57,46 @@ public static class LocalConfigLoader
             if (duplicateRule is not null)
                 throw new ConfigException($"Identyfikator reguły „{duplicateRule.Key}” występuje więcej niż raz.");
 
-            return new AgentConfig(accounts, rules, lookBackDays);
+            var report = root.TryGetProperty("report", out var reportElement) ? ReadReport(reportElement) : null;
+            var gmail = root.TryGetProperty("gmail", out var gmailElement) ? ReadGmail(gmailElement) : null;
+
+            return new AgentConfig(accounts, rules, lookBackDays, report, gmail);
         }
+    }
+
+    private static ReportConfig ReadReport(JsonElement element)
+    {
+        const string where = "report";
+        RequireObject(element, where);
+        var timeText = OptionalString(element, "time", where);
+        var time = ReportConfig.DefaultTime;
+        if (timeText is not null && !TimeOnly.TryParseExact(timeText, "HH:mm", out time))
+            throw new ConfigException($"{where}.time: „{timeText}” – oczekiwano GG:MM, np. 23:55.");
+
+        var timeZone = OptionalString(element, "timeZone", where) ?? ReportConfig.DefaultTimeZoneId;
+        if (!TimeZoneInfo.TryFindSystemTimeZoneById(timeZone, out _))
+            throw new ConfigException($"{where}.timeZone: nieznana strefa czasowa „{timeZone}” (np. Europe/Warsaw).");
+
+        var recipients = element.TryGetProperty("recipients", out var list) && list.ValueKind == JsonValueKind.Array
+            ? list.EnumerateArray().Select(r => r.ValueKind == JsonValueKind.String ? r.GetString()!.Trim() : string.Empty).ToList()
+            : throw new ConfigException($"{where}.recipients: wymagana lista adresów.");
+        if (recipients.Count == 0 || recipients.Any(r => !r.Contains('@')))
+            throw new ConfigException($"{where}.recipients: lista musi mieć co najmniej jeden adres, każdy z @.");
+
+        return new ReportConfig(time, timeZone, recipients.Distinct(StringComparer.OrdinalIgnoreCase).ToList());
+    }
+
+    private static GmailConfig ReadGmail(JsonElement element)
+    {
+        const string where = "gmail";
+        RequireObject(element, where);
+        var address = RequireString(element, "address", where).Trim();
+        if (!address.Contains('@'))
+            throw new ConfigException($"{where}.address: „{address}” nie wygląda na adres e-mail.");
+        var password = RequireString(element, "appPassword", where).Replace(" ", string.Empty, StringComparison.Ordinal);
+        if (password.Length == 0)
+            throw new ConfigException($"{where}.appPassword: hasło aplikacji jest puste.");
+        return new GmailConfig(address, password);
     }
 
     private static IEnumerable<JsonElement> ReadArray(JsonElement root, string name)

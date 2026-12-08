@@ -27,6 +27,11 @@ public sealed class ImapMailboxConnector : IMailboxConnector
             await client.AuthenticateAsync(account.EffectiveLogin, account.Password, cancellationToken).ConfigureAwait(false);
             return new ImapMailboxSession(client, account, provider);
         }
+        catch (AuthenticationException e)
+        {
+            client.Dispose();
+            throw new MailboxAuthenticationException(e.Message, e);
+        }
         catch
         {
             client.Dispose();
@@ -49,6 +54,7 @@ public sealed class ImapMailboxSession : IMailboxSession
     private readonly AccountConfig _account;
     private readonly MailProvider _provider;
     private IMailFolder? _spamFolder;
+    private ImapIdleSession? _idle;
 
     internal ImapMailboxSession(ImapClient client, AccountConfig account, MailProvider provider)
     {
@@ -62,12 +68,39 @@ public sealed class ImapMailboxSession : IMailboxSession
 
     public bool SupportsIdle => _client.Capabilities.Contains(ImapCapability.Idle);
 
+    public async Task<bool> WaitForNewMailAsync(TimeSpan maxWait, CancellationToken cancellationToken)
+    {
+        if (!Inbox.IsOpen)
+            await Inbox.OpenAsync(FolderAccess.ReadOnly, cancellationToken).ConfigureAwait(false);
+
+        // ImapIdleSession (MailKit 5) sam odnawia IDLE co 9 min i przechodzi na NOOP, gdy serwer IDLE nie ma.
+        _idle ??= _client.CreateIdleSession();
+        using var timeout = CancellationTokenSource.CreateLinkedTokenSource(cancellationToken);
+        timeout.CancelAfter(maxWait);
+        try
+        {
+            while (true)
+            {
+                var changes = await _idle.WaitForChangesAsync(timeout.Token).ConfigureAwait(false);
+                if (changes.MessagesArrived)
+                    return true;
+            }
+        }
+        catch (OperationCanceledException) when (!cancellationToken.IsCancellationRequested)
+        {
+            return false;
+        }
+    }
+
     public ImapClient Client => _client;
 
     private IMailFolder Inbox => _client.Inbox;
 
     public async Task<InboxStatus> OpenInboxAsync(bool writable, CancellationToken cancellationToken)
     {
+        // Ponowne SELECT po poprzednim sprawdzeniu: świeże UIDNEXT (przy otwartym folderze serwer go nie odświeża).
+        if (Inbox.IsOpen)
+            await Inbox.CloseAsync(expunge: false, cancellationToken).ConfigureAwait(false);
         await Inbox.OpenAsync(writable ? FolderAccess.ReadWrite : FolderAccess.ReadOnly, cancellationToken).ConfigureAwait(false);
         return new InboxStatus(Inbox.UidValidity, Inbox.UidNext?.Id ?? 0, Inbox.Count);
     }

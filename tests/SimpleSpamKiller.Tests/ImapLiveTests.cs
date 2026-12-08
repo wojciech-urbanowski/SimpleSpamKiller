@@ -129,18 +129,34 @@ public class ImapLiveTests
         return message;
     }
 
-    /// <summary>Usuwa z Odebranych i Spamu wszystko, co włożył ten przebieg (Message-ID ze znacznikiem przebiegu).</summary>
+    /// <summary>
+    /// Usuwa z Odebranych i Spamu wszystko, co włożył ten przebieg, i sprawdza, że nic nie zostało. Szuka po stronie klienta
+    /// w kopertach ostatnich wiadomości: wyszukiwanie IMAP w o2 nie dopasowuje fragmentu Message-ID (tylko cały) – stara
+    /// wersja sprzątania przez to nic nie znajdowała (HISTORIA.md, 2026-12-08).
+    /// </summary>
     private static async Task CleanUpAsync(ImapMailboxSession session, string run)
     {
+        var marker = $"ssk-test-{run}-";
         var spam = await session.GetSpamFolderAsync(CancellationToken.None);
         foreach (var folder in new[] { session.Client.Inbox, spam })
         {
             await folder.OpenAsync(FolderAccess.ReadWrite, CancellationToken.None);
-            var uids = await folder.SearchAsync(SearchQuery.HeaderContains("Message-Id", $"ssk-test-{run}-"), CancellationToken.None);
-            if (uids.Count == 0)
-                continue;
-            await folder.AddFlagsAsync(uids, MessageFlags.Deleted, silent: true, CancellationToken.None);
-            await folder.ExpungeAsync(uids, CancellationToken.None);
+            var uids = await FindAsync(folder, marker);
+            if (uids.Count > 0)
+            {
+                await folder.AddFlagsAsync(uids, MessageFlags.Deleted, silent: true, CancellationToken.None);
+                await folder.ExpungeAsync(uids, CancellationToken.None);
+            }
+
+            Assert.Empty(await FindAsync(folder, marker));
         }
+    }
+
+    private static async Task<List<UniqueId>> FindAsync(IMailFolder folder, string marker)
+    {
+        if (folder.Count == 0)
+            return [];
+        var recent = await folder.FetchAsync(Math.Max(0, folder.Count - 100), -1, MessageSummaryItems.UniqueId | MessageSummaryItems.Envelope, CancellationToken.None);
+        return recent.Where(m => m.Envelope?.MessageId?.Contains(marker, StringComparison.Ordinal) == true).Select(m => m.UniqueId).ToList();
     }
 }

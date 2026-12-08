@@ -94,31 +94,43 @@ Uwagi ze starego programu (odtworzone z DLL, kodu źródłowego nie było):
 
 ## Agent
 
-- **Konto = osobna pętla** (zadanie): stałe połączenie IMAP, odnawiane po błędzie z rosnącym odstępem.
-  - Tryb **odstępu** (domyślnie co 2 min): lekkie `STATUS INBOX (UIDNEXT UIDVALIDITY)`; gdy przybyło – `SELECT` i pobranie
-    tylko nowych UID.
-  - Tryb **IDLE**: serwer zgłasza nową pocztę; IDLE odnawiane co ok. 10 min, a pełne sprawdzenie co N min zostaje jako siatka
-    bezpieczeństwa. Serwer bez IDLE → tryb odstępu i notka w stanie konta.
-- **Stan konta** w SQLite: `UIDVALIDITY` i ostatni sprawdzony UID. Zmiana `UIDVALIDITY` → przegląd okna wstecznego.
-- **Przegląd wsteczny:** przy pierwszym sprawdzeniu konta i po każdej zmianie reguł (nowa wersja konfiguracji) – raz
-  wiadomości z ostatnich N dni (ustawienie, domyślnie 7). Dzięki temu nowa reguła działa też na spam, który już leży.
+- **Konto = osobna pętla** (`AccountWorker`, zadanie): stałe połączenie IMAP między sprawdzeniami. Sprawdzenie zaczyna
+  się od ponownego `SELECT` Odebranych (świeże `UIDNEXT`; przy otwartym folderze serwer go nie odświeża); gdy `UIDNEXT`
+  się nie zmienił – koniec, inaczej `UID SEARCH` nowszych niż ostatni sprawdzony i pobranie tylko ich.
+  - Tryb **odstępu** (domyślnie co 2 min): sprawdzenie, potem czekanie.
+  - Tryb **IDLE**: po sprawdzeniu czekanie na nową pocztę przez `ImapIdleSession` z MailKit 5 (sam odnawia IDLE co 9 min,
+    bez IDLE przechodzi na NOOP); kończy je tylko nowa wiadomość (nie zmiana flag), a odstęp konta zostaje siatką
+    bezpieczeństwa – pełne sprawdzenie najpóźniej po nim. Na o2 reakcja w ok. 3 s (HISTORIA.md).
+  - **Błędy:** połączenie zamykane, ponowienie po 1, 2, 5, 10, 15, potem co 30 min; odrzucone logowanie – co 60 min (żeby
+    serwer nie zablokował konta). Sukces zeruje licznik. Błąd w trakcie IDLE → nowe połączenie przy następnym sprawdzeniu.
+- **Stan konta** w SQLite: `UIDVALIDITY`, ostatni sprawdzony UID i skrót reguł (`RuleSet.Fingerprint`). Zmiana
+  `UIDVALIDITY` → przegląd okna wstecznego.
+- **Przegląd wsteczny:** przy pierwszym sprawdzeniu konta i po każdej zmianie reguł (inny skrót: definicja, tryb, parametry)
+  – raz wiadomości z ostatnich N dni (ustawienie, domyślnie 7). Dzięki temu nowa reguła działa też na spam, który już leży.
 - **Pobieranie oszczędne:** najpierw koperta i potrzebne nagłówki; treść (tylko części tekstowe, z limitem rozmiaru) –
   dopiero gdy reguła treściowa przeszła wstępny warunek (np. nadawca OLX).
 - **Akcja:** `UID MOVE` do Spam (folder wskazany w koncie, inaczej z atrybutem `\Junk` z SPECIAL-USE albo XLIST, inaczej
   z profilu dostawcy – w o2 „Spam”); o2 ma MOVE i UIDPLUS (HISTORIA.md, 2026-12-08). `mark-old-read` to wyszukanie po stronie serwera
   (`UNSEEN BEFORE data`) i `STORE +FLAGS \Seen` – raz na godzinę i przy przeglądzie wstecznym.
 - **Dostawcy:** profil `o2` (host, port, folder Spam). Później ogólny IMAP (host, port, folder) i profile innych dostawców.
-- **Konfiguracja z chmury** co 15 min (odstęp ustawiany w panelu), ostatnia dobra kopia na dysku – agent startuje i pracuje
-  bez sieci.
+- **Konfiguracja** przez `IConfigSource`: na razie lokalny plik sprawdzany co 30 s (`LocalFileConfigSource`; po zmianie
+  pętle kont startują od nowa, błędny plik – zostaje poprzednia konfiguracja); w etapie 3 chmura co 15 min (odstęp
+  ustawiany w panelu), ostatnia dobra kopia na dysku – agent startuje i pracuje bez sieci.
 - **Raport dzienny** o ustalonej porze (domyślnie 23:55, Europe/Warsaw), HTML pod telefon: dla każdego konta wycięte
   wiadomości (godzina, nadawca, temat, reguła), liczba oznaczonych jako przeczytane, dopasowania reguł próbnych,
   problemy (logowanie, połączenie, brak IDLE, brak hasła dla klucza agenta); stan agenta (wersja, czas pracy, wersja
   konfiguracji, ostatni kontakt z chmurą, odkąd chmura nie odpowiada). Wysyłany zawsze – brak raportu sam mówi, że agent
   nie działa. Raport, który nie wyszedł o swojej porze (agent wyłączony), wychodzi po starcie; każdy dzień najwyżej raz
-  (klucz dnia w SQLite).
+  (klucz dnia w SQLite). Raport obejmuje okres od końca poprzedniego raportu do chwili wysyłki – bez luk i powtórzeń;
+  nieudana wysyłka – ponowienie po 15 min. Błędy jednego konta są grupowane (treść, liczba, od–do), listy do 50 pozycji.
+  Wygląd bez wysyłania: `mail-preview --sample` albo z dziennika agenta.
 - **Lokalnie** (`/opt/simplespamkiller/data`, właściciel – użytkownik systemowy usługi, prawa 700): plik agenta (adres
   projektu, klucz publikowalny), token agenta i klucz prywatny (pliki 600), kopia konfiguracji (hasła w niej nadal jako
-  szyfrogram), `simplespamkiller.db` (SQLite: stan kont, dziennik akcji z retencją, wysłane raporty), dzienniki dzienne.
+  szyfrogram), `simplespamkiller.db` (SQLite w trybie WAL: stan kont, dziennik akcji z retencją 90 dni, wysłane raporty),
+  dzienniki dzienne `logs/simplespamkiller-RRRRMMDD.log` (30 dni; to samo na konsoli, czyli w journalctl).
+- **Jedna instancja** na katalog danych: plik blokady `simplespamkiller.run.lock` otwarty bez współdzielenia (drugi `run` –
+  kod wyjścia 4). **Zatrzymanie:** SIGTERM (`systemctl stop`) albo Ctrl+C – pętle kont kończą bieżące polecenie i zamykają
+  połączenia.
 - Czas przez `TimeProvider`, poczta, chmura i baza przez interfejsy – silnik testuje się na atrapach.
 
 ## Chmura (Supabase)

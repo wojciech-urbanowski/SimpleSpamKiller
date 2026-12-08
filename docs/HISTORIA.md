@@ -3,6 +3,17 @@
 Dziennik prób na żywo i decyzji, z datami (najnowsze na górze). Stan obecny opisuje [ARCHITEKTURA.md](ARCHITEKTURA.md),
 plan – [ROADMAP.md](ROADMAP.md).
 
+## 2026-12-08 – etap 2: praca ciągła i raport dzienny
+
+- **IDLE na o2 działa:** `run` z kontem w trybie IDLE przeniósł do Spamu włożoną (APPEND) „reklamę o2” **3 s** po jej
+  pojawieniu się w Odebranych (`ImapIdleSession` z MailKit 5). Pierwsze sprawdzenie po starcie: okno 7 dni, 28 wiadomości,
+  ok. 1 s.
+- **Wyszukiwanie IMAP w o2 nie dopasowuje fragmentu nagłówka:** `SEARCH HEADER Message-Id <fragment>` zwraca pusto, pełny
+  identyfikator znajduje. Przez to sprzątanie prób na żywo z etapu 1 nic nie usuwało, a sprawdzenie „pozostałości = 0”
+  było fałszywe – na koncie testowym zostało 7 wiadomości z prób (usunięte ręcznie po wykryciu). Sprzątanie i sprawdzenie
+  szukają teraz po stronie klienta w kopertach ostatnich wiadomości, a test na końcu sprawdza, że nic nie zostało.
+- Raport dzienny: wygląd sprawdzony na danych pokazowych (`mail-preview --sample`) w widoku telefonu (375 px).
+
 ## 2026-12-08 – etap 1: silnik reguł i IMAP
 
 - **Serwer IMAP o2** (`poczta.o2.pl:993`, TLS) przed zalogowaniem ogłasza: `IMAP4rev1 UIDPLUS LITERAL+ CHILDREN NAMESPACE
@@ -22,7 +33,8 @@ plan – [ROADMAP.md](ROADMAP.md).
   z tematem niepotrzebny.
 - **Próby na żywo** (`ImapLiveTests`, APPEND, bez wysyłania) przeszły: tryb próbny bez zmian, potem przeniesienie do Spam
   trzech dopasowanych (nazwa nadawcy, temat z polskimi znakami po RFC 2047, OLX z linkiem w HTML), reguła próbna tylko
-  odnotowana, stara wiadomość oznaczona; sprzątanie kompletne (sprawdzone osobno). Skutek uboczny zgodny z opisem testu:
+  odnotowana, stara wiadomość oznaczona. Sprzątanie **nie zadziałało** (wyszukiwanie po fragmencie Message-ID – wpis z
+  etapu 2), choć osobne sprawdzenie tą samą metodą pokazało 0. Skutek uboczny zgodny z opisem testu:
   reguła „oznacz stare” oznaczyła jako przeczytane 864 stare nieprzeczytane wiadomości konta testowego.
 - **`check --dry-run --days 60`** z regułami starego programu (`local/dev-config.json`): 216 sprawdzonych wiadomości, 4
   reklamy o2 do przeniesienia, ok. 12 s.

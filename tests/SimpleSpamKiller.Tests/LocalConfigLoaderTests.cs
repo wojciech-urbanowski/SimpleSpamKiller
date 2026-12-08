@@ -14,6 +14,8 @@ public class LocalConfigLoaderTests
         Assert.Equal("o2", account.ProviderId);
         Assert.Equal(account.Address, account.EffectiveLogin);
         Assert.Equal(7, config.LookBackDays);
+        Assert.Equal(new TimeOnly(23, 55), config.Report!.Time);
+        Assert.Equal("nadawca@gmail.com", config.Gmail!.Address);
         var rules = RuleSet.Compile(config.Rules);
         Assert.Empty(rules.Problems);
         Assert.Equal(config.Rules.Count, rules.Rules.Count);

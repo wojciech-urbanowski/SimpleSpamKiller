@@ -4,12 +4,16 @@ using SimpleSpamKiller.Core.Mailbox;
 
 namespace SimpleSpamKiller.Tests;
 
-/// <summary>Zegar stały, w strefie UTC (daty IMAP liczone od lokalnej daty zegara).</summary>
+/// <summary>Zegar ustawiany ręcznie, w strefie UTC (daty IMAP liczone od lokalnej daty zegara).</summary>
 internal sealed class FixedTime(DateTimeOffset now) : TimeProvider
 {
-    public override DateTimeOffset GetUtcNow() => now;
+    public DateTimeOffset Now { get; set; } = now;
+
+    public override DateTimeOffset GetUtcNow() => Now;
 
     public override TimeZoneInfo LocalTimeZone => TimeZoneInfo.Utc;
+
+    public void Advance(TimeSpan by) => Now += by;
 }
 
 internal sealed class FakeMessage : IMessageView
@@ -57,8 +61,39 @@ internal sealed class FakeMailboxSession : IMailboxSession
 
     public int UidSearches { get; private set; }
 
+    public bool SupportsIdle { get; set; } = true;
+
+    /// <summary>Wyniki kolejnych WaitForNewMailAsync (gdy pusto – false, „minął czas”).</summary>
+    public Queue<bool> IdleResults { get; } = new();
+
+    /// <summary>Liczba wywołań WaitForNewMailAsync (pole – czytane z innego wątku przez Volatile.Read).</summary>
+    public int IdleWaitCount;
+
+    public TimeSpan? LastIdleWait { get; private set; }
+
+    public bool Disposed { get; private set; }
+
+    public Task<bool> WaitForNewMailAsync(TimeSpan maxWait, CancellationToken cancellationToken)
+    {
+        LastIdleWait = maxWait;
+        Interlocked.Increment(ref IdleWaitCount);
+        bool result;
+        lock (IdleResults)
+            result = IdleResults.TryDequeue(out var next) && next;
+        return Task.FromResult(result);
+    }
+
+    /// <summary>Błąd zgłaszany przy następnym otwarciu Odebranych (zerwane połączenie w trakcie sprawdzenia).</summary>
+    public Exception? FailNextOpen { get; set; }
+
     public Task<InboxStatus> OpenInboxAsync(bool writable, CancellationToken cancellationToken)
     {
+        if (FailNextOpen is { } failure)
+        {
+            FailNextOpen = null;
+            return Task.FromException<InboxStatus>(failure);
+        }
+
         OpenedWritable = writable;
         var uidNext = Inbox.Count == 0 ? 1 : Inbox.Max(m => m.Uid) + 1;
         return Task.FromResult(new InboxStatus(UidValidity, uidNext, Inbox.Count));
@@ -101,7 +136,11 @@ internal sealed class FakeMailboxSession : IMailboxSession
         return Task.CompletedTask;
     }
 
-    public ValueTask DisposeAsync() => ValueTask.CompletedTask;
+    public ValueTask DisposeAsync()
+    {
+        Disposed = true;
+        return ValueTask.CompletedTask;
+    }
 
     private Task<IReadOnlyList<uint>> Uids(Func<FakeMessage, bool> predicate) =>
         Task.FromResult<IReadOnlyList<uint>>(Inbox.Where(predicate).Select(m => m.Uid).ToList());
@@ -116,5 +155,81 @@ internal static class Rule
         var values = json.EnumerateObject().ToDictionary(p => p.Name, p => p.Value.Clone());
         id ??= definition;
         return new RuleInstanceConfig(id, definition, $"Reguła {id}", mode, values);
+    }
+}
+
+/// <summary>Atrapa logowania: zwraca wciąż tę samą skrzynkę albo zgłasza kolejne zaplanowane błędy.</summary>
+internal sealed class FakeConnector(FakeMailboxSession session) : IMailboxConnector
+{
+    public Queue<Exception> Failures { get; } = new();
+
+    public int Connects { get; private set; }
+
+    public Task<IMailboxSession> ConnectAsync(AccountConfig account, CancellationToken cancellationToken)
+    {
+        Connects++;
+        if (Failures.TryDequeue(out var failure))
+            return Task.FromException<IMailboxSession>(failure);
+        return Task.FromResult<IMailboxSession>(session);
+    }
+}
+
+internal sealed class InMemoryAgentStore : SimpleSpamKiller.Core.Agent.IAgentStore
+{
+    public Dictionary<string, SimpleSpamKiller.Core.Agent.AccountState> States { get; } = new(StringComparer.OrdinalIgnoreCase);
+
+    public List<SimpleSpamKiller.Core.Agent.ActionRecord> Actions { get; } = [];
+
+    public List<SimpleSpamKiller.Core.Agent.SentReport> Reports { get; } = [];
+
+    public DateTimeOffset? PrunedBefore { get; private set; }
+
+    public Task<SimpleSpamKiller.Core.Agent.AccountState?> GetAccountStateAsync(string address, CancellationToken cancellationToken) =>
+        Task.FromResult(States.GetValueOrDefault(address));
+
+    public Task SaveAccountStateAsync(SimpleSpamKiller.Core.Agent.AccountState state, CancellationToken cancellationToken)
+    {
+        States[state.Address] = state;
+        return Task.CompletedTask;
+    }
+
+    public Task AddActionsAsync(IReadOnlyCollection<SimpleSpamKiller.Core.Agent.ActionRecord> actions, CancellationToken cancellationToken)
+    {
+        Actions.AddRange(actions);
+        return Task.CompletedTask;
+    }
+
+    public Task<IReadOnlyList<SimpleSpamKiller.Core.Agent.ActionRecord>> GetActionsAsync(DateTimeOffset from, DateTimeOffset to, CancellationToken cancellationToken) =>
+        Task.FromResult<IReadOnlyList<SimpleSpamKiller.Core.Agent.ActionRecord>>(Actions.Where(a => a.At >= from && a.At < to).ToList());
+
+    public Task<SimpleSpamKiller.Core.Agent.SentReport?> GetLastReportAsync(CancellationToken cancellationToken) =>
+        Task.FromResult(Reports.OrderByDescending(r => r.Day).FirstOrDefault());
+
+    public Task SaveReportAsync(SimpleSpamKiller.Core.Agent.SentReport report, CancellationToken cancellationToken)
+    {
+        Reports.Add(report);
+        return Task.CompletedTask;
+    }
+
+    public Task PruneActionsAsync(DateTimeOffset before, CancellationToken cancellationToken)
+    {
+        PrunedBefore = before;
+        Actions.RemoveAll(a => a.At < before);
+        return Task.CompletedTask;
+    }
+}
+
+internal sealed class RecordingReportSender : SimpleSpamKiller.Core.Reports.IReportSender
+{
+    public List<(IReadOnlyList<string> Recipients, SimpleSpamKiller.Core.Reports.ReportMessage Message)> Sent { get; } = [];
+
+    public Queue<Exception> Failures { get; } = new();
+
+    public Task SendAsync(GmailConfig gmail, IReadOnlyList<string> recipients, SimpleSpamKiller.Core.Reports.ReportMessage message, CancellationToken cancellationToken)
+    {
+        if (Failures.TryDequeue(out var failure))
+            return Task.FromException(failure);
+        Sent.Add((recipients, message));
+        return Task.CompletedTask;
     }
 }

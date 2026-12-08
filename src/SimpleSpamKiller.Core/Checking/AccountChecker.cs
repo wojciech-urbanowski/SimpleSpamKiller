@@ -22,7 +22,8 @@ public abstract record ScanScope
 
 /// <summary>Opcje jednego sprawdzenia konta.</summary>
 /// <param name="DryRun">Tylko odczyt: nic nie jest przenoszone ani oznaczane, wynik mówi, co by się stało.</param>
-public sealed record CheckOptions(ScanScope Scope, bool DryRun = false);
+/// <param name="MarkOldRead">Czy wykonać reguły „oznacz stare jako przeczytane” (agent: raz na godzinę i przy przeglądzie okna).</param>
+public sealed record CheckOptions(ScanScope Scope, bool DryRun = false, bool MarkOldRead = true);
 
 /// <summary>
 /// Sprawdzenie jednej skrzynki według reguł: wybór wiadomości, dopasowanie (najpierw reguły aktywne, potem próbne),
@@ -85,7 +86,7 @@ public sealed class AccountChecker(TimeProvider time)
         if (toMove.Count > 0 && !options.DryRun)
             await session.MoveToSpamAsync(toMove, cancellationToken).ConfigureAwait(false);
 
-        foreach (var rule in rules.MarkOldReadRules)
+        foreach (var rule in options.MarkOldRead ? rules.MarkOldReadRules : [])
         {
             var before = today.AddDays(-rule.Days);
             var unseen = await session.SearchUnseenDeliveredBeforeAsync(before, cancellationToken).ConfigureAwait(false);

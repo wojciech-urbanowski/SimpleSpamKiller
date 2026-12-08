@@ -1,8 +1,15 @@
 // Wzór lokalnego pliku konfiguracji dla `simplespamkiller check --config …` (etap 1, zanim konfiguracja przyjdzie z chmury).
 // Skopiuj do local/ (poza repozytorium) i wpisz prawdziwe konto – plik zawiera hasło jawnym tekstem.
 {
-  // Okno przeglądu wstecznego w dniach (domyślnie 7).
+  // Okno przeglądu wstecznego w dniach (domyślnie 7): pierwsze sprawdzenie konta i po każdej zmianie reguł.
   "lookBackDays": 7,
+
+  // Raport dzienny (`run`); bez tej sekcji raportów nie ma. Pora w strefie timeZone.
+  "report": { "time": "23:55", "timeZone": "Europe/Warsaw", "recipients": [ "odbiorca@example.com" ] },
+
+  // Nadawca raportu: konto Gmail i hasło aplikacji (https://myaccount.google.com/apppasswords) – najlepiej osobne,
+  // tylko dla SimpleSpamKillera. Bez tej sekcji raport nie wychodzi.
+  "gmail": { "address": "nadawca@gmail.com", "appPassword": "HASLO-APLIKACJI" },
 
   "accounts": [
     {
@@ -11,8 +18,8 @@
       "password": "HASLO",
       "provider": "o2",
       "spamFolder": null,       // null = folder \Junk wskazany przez serwer, inaczej „Spam”
-      "intervalMinutes": 2,     // etap 2
-      "idle": false,            // etap 2
+      "intervalMinutes": 2,     // odstęp sprawdzania; przy IDLE – pełne sprawdzenie najpóźniej po tym czasie
+      "idle": false,            // IMAP IDLE: nowa poczta sprawdzana od razu (o2 ma IDLE)
       "enabled": true
     }
   ],

@@ -1,8 +1,9 @@
+using System.Runtime.InteropServices;
 using System.Text;
 using SimpleSpamKiller.Agent;
 using SimpleSpamKiller.Core;
 
-// Polecenia run, enroll, stop, mail-preview i cloud … dochodzą w kolejnych etapach – docs/ROADMAP.md.
+// Polecenia enroll i cloud … dochodzą w kolejnych etapach – docs/ROADMAP.md.
 // Polskie znaki także w konsoli Windows (na Linuksie UTF-8 i tak jest domyślne).
 Console.OutputEncoding = Encoding.UTF8;
 using var cancellation = new CancellationTokenSource();
@@ -12,6 +13,13 @@ Console.CancelKeyPress += (_, e) =>
     cancellation.Cancel();
 };
 
+// SIGTERM (systemctl stop): czyste zatrzymanie – pętle kont kończą bieżące polecenie i zamykają połączenia.
+using var sigterm = PosixSignalRegistration.Create(PosixSignal.SIGTERM, context =>
+{
+    context.Cancel = true;
+    cancellation.Cancel();
+});
+
 try
 {
     return args switch
@@ -19,6 +27,8 @@ try
         [] or ["--help"] or ["-h"] or ["help"] => PrintHelp(),
         ["--version"] or ["version"] => PrintVersion(),
         ["check", .. var rest] => await CheckCommand.RunAsync(rest, cancellation.Token),
+        ["run", .. var rest] => await RunCommand.RunAsync(rest, cancellation.Token),
+        ["mail-preview", .. var rest] => await MailPreviewCommand.RunAsync(rest, cancellation.Token),
         _ => Unknown(args[0]),
     };
 }
@@ -34,7 +44,9 @@ static int PrintHelp()
     Console.WriteLine();
     Console.WriteLine("Użycie: simplespamkiller <polecenie>");
     Console.WriteLine();
+    Console.WriteLine(RunCommand.Usage);
     Console.WriteLine(CheckCommand.Usage);
+    Console.WriteLine(MailPreviewCommand.Usage);
     Console.WriteLine("  --version   wersja programu");
     Console.WriteLine("  --help      ta pomoc");
     Console.WriteLine();
