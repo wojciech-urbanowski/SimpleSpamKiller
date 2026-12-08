@@ -152,13 +152,15 @@ wbudowany w `SimpleSpamKiller.Cloud.Admin`.
 - `agents`: nazwa, skrót tokenu, klucz publiczny (SPKI) i jego odcisk, ostatni kontakt, wersja programu, znana wersja
   konfiguracji, stan (`jsonb`), odwołany. **Jeden aktywny agent** – rejestracja odwołuje poprzednich.
   `enrollment_codes`: skrót jednorazowego kodu z nazwą agenta i ważnością. `owners`: konta Auth właściciela.
-- Wyzwalacze: zmiana kont albo reguł (na instrukcję) i zmiana ustawień podbijają `config_version`.
+- Wyzwalacze: zmiana kont, reguł albo ustawień podbija `config_version` – najwyżej o 1 na transakcję (import albo zapis z
+  panelu to jedna zmiana).
 
 Funkcje agenta (rola `anon`, token w parametrze, w bazie tylko skrót tokenu; błąd tokenu = SQLSTATE 28000 → HTTP 403):
 
 - `agent_enroll(kod, klucz publiczny)` → token, nazwa, odcisk klucza zapisanego w chmurze;
 - `agent_poll(token, znana wersja, skrót katalogu, wersja programu, stan)` → `{version, pollMinutes, catalogNeeded}` i pełna
-  konfiguracja (`config`) **tylko gdy wersja się zmieniła**;
+  konfiguracja (`config`) **tylko gdy wersja się zmieniła**; u agenta zapisuje stan i wersję, którą agent po tej odpowiedzi
+  zna. Po nowej konfiguracji agent zgłasza się ponownie po 2 min (stan kont po restarcie pętli), potem co `pollMinutes`;
 - `agent_catalog_put(token, skrót, definicje, wersja programu)`.
 
 Stan agenta (decyzja 7): wersja, komputer, start, odcisk klucza i dla każdego konta tryb, ostatnie sprawdzenie i sukces,

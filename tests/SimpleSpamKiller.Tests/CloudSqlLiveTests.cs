@@ -48,6 +48,7 @@ public class CloudSqlLiveTests
         Assert.NotNull(first.Config);
         Assert.True(first.CatalogNeeded);
         Assert.Equal(15, first.PollMinutes);
+        Assert.Equal(first.Version, (await CloudAdmin.ActiveAgentAsync(dataSource, Token))!.ConfigVersionSeen);
 
         await api.CatalogPutAsync(hash, catalog, "test", Token);
         var unchanged = await api.PollAsync(first.Version, hash, "test", status, Token);
@@ -78,7 +79,7 @@ public class CloudSqlLiveTests
 
         // Ponowny import tego samego pliku: konta po adresie (bez duplikatów), wersja rośnie.
         var again = await CloudAdmin.ImportAsync(dataSource, config with { Accounts = [config.Accounts[1]] }, Token);
-        Assert.True(again.ConfigVersion > imported.ConfigVersion);
+        Assert.Equal(imported.ConfigVersion + 1, again.ConfigVersion); // jeden import = jedna zmiana wersji
         Assert.Equal(1, (await CloudAdmin.StateAsync(dataSource, Token)).Accounts);
 
         var state = await CloudAdmin.StateAsync(dataSource, Token);

@@ -175,7 +175,8 @@ public class CloudConfigSourceTests
         Assert.Equal(0, _api.Polls[0].KnownVersion);
         Assert.Equal(3, (await _cache.LoadAsync(Token))!.Version);
 
-        _time.Advance(TimeSpan.FromMinutes(9));
+        // Po nowej konfiguracji szybkie zgłoszenie stanu (2 min), potem zwykły odstęp z konfiguracji (10 min).
+        _time.Advance(TimeSpan.FromMinutes(1));
         Assert.Null(await source.LoadIfChangedAsync(Token));
         Assert.Single(_api.Polls);
 
@@ -183,6 +184,14 @@ public class CloudConfigSourceTests
         Assert.Null(await source.LoadIfChangedAsync(Token));
         Assert.Equal(3, _api.Polls[1].KnownVersion);
         Assert.Contains("wersja konfiguracji 3", source.StatusText);
+
+        _api.Responses.Enqueue(new PollResult(3, 10, false, null));
+        _time.Advance(TimeSpan.FromMinutes(9));
+        Assert.Null(await source.LoadIfChangedAsync(Token));
+        Assert.Equal(2, _api.Polls.Count);
+        _time.Advance(TimeSpan.FromMinutes(1));
+        Assert.Null(await source.LoadIfChangedAsync(Token));
+        Assert.Equal(3, _api.Polls.Count);
     }
 
     [Fact]

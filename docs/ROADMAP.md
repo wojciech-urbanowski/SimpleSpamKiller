@@ -40,12 +40,11 @@ Gotowe, gdy: `run` pracuje godzinami na komputerze na koncie testowym, a raport 
 **Skrót do rozważenia:** jeśli zależy Ci na szybkim pozbyciu się haseł z DLL na Pi, instalacja na Pi z lokalnym plikiem
 konfiguracji (część etapu 5) może wejść zaraz po etapie 2, a chmura i panel – potem.
 
-## Etap 3 – chmura
+## Etap 3 – chmura (gotowy 2026-12-08 na projekcie próbnym)
 
-Stan 2026-12-08: migracja (`supabase/migrations/20261208120000_core.sql`), `cloud migrate|status|owner|agent-code|import`,
-`enroll`, `run` z konfiguracją z chmury (kopia na dysku, `agent_poll` ze stanem, katalog definicji), szyfrowanie haseł
-kluczem agenta i testy jednostkowe gotowe. Czeka na projekt próbny Supabase: zastosowanie migracji i `CloudSqlLiveTests`
-(do tego czasu migracji nie zastosowano nigdzie – można ją jeszcze poprawiać).
+Migracje, `cloud migrate|status|owner|agent-code|import`, `enroll`, `run` z konfiguracją z chmury, szyfrowanie haseł
+kluczem agenta; sprawdzone na projekcie próbnym (HISTORIA.md). Projekt prawdziwy zakłada użytkownik przy wdrożeniu
+(etap 5) – te same ustawienia, `cloud migrate` na nim tylko na prośbę.
 
 - Migracje: schemat `spamkiller`, RLS, funkcje agenta (`enroll`, `agent_poll`, `catalog_put`) i właściciela, wyzwalacz
   wersji konfiguracji; testy SQL na próbnym projekcie.

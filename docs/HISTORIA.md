@@ -3,6 +3,20 @@
 Dziennik prób na żywo i decyzji, z datami (najnowsze na górze). Stan obecny opisuje [ARCHITEKTURA.md](ARCHITEKTURA.md),
 plan – [ROADMAP.md](ROADMAP.md).
 
+## 2026-12-08 – etap 3: chmura na projekcie próbnym
+
+- Projekt próbny Supabase (osobne konto, plan Free, Central EU – Frankfurt, pooler sesji `aws-1-eu-central-1`): połączenie
+  właściciela z `VerifyFull` działa, migracja `core` zastosowana za pierwszym razem.
+- `CloudSqlLiveTests` (prawdziwe Data API z kluczem publikowalnym) przeszedł za pierwszym razem: jednorazowy kod, rejestracja,
+  `agent_poll` z konfiguracją tylko po zmianie wersji, katalog definicji, import z odszyfrowaniem haseł, odwołanie agenta
+  przy nowej rejestracji (403 / 28000).
+- Pełne przejście z programem: `cloud agent-code` → `enroll` → `cloud import` (konfiguracja z `local/run-config.json`) →
+  `run` z plikiem agenta: katalog wysłany, konfiguracja pobrana, hasło odszyfrowane, logowanie do konta testowego, IDLE.
+- Poprawki po przejściu (migracja `version_per_transaction` – pierwsza zasada „zastosowanej migracji nie zmieniamy”):
+  wersja konfiguracji rosła o kilkadziesiąt na jeden import (wyzwalacze na instrukcję) – teraz najwyżej +1 na transakcję;
+  chmura zapisywała u agenta wersję z zapytania („zna wersję 0”) – teraz aktualną. Agent po nowej konfiguracji zgłasza się
+  ponownie po 2 min (stan kont po restarcie pętli), potem co `pollMinutes`.
+
 ## 2026-12-08 – etap 3: chmura (kod)
 
 - Rejestracja: jeden aktywny agent (nowa rejestracja odwołuje poprzednich – skrzynek pilnuje jeden agent). Ponowna

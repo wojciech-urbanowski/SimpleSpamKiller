@@ -30,6 +30,12 @@ public sealed class CloudConfigSource(
     /// <summary>Ponowienie po odrzuconym tokenie (agent odwołany – potrzebne <c>enroll</c>).</summary>
     public static readonly TimeSpan RetryAfterUnauthorized = TimeSpan.FromHours(1);
 
+    /// <summary>
+    /// Po nowej konfiguracji następne zgłoszenie szybciej: pętle kont startują od nowa, a panel ma zobaczyć ich stan (i czy
+    /// zmiana zadziałała) po paru minutach, nie po kwadransie. Jedno dodatkowe wywołanie na zmianę konfiguracji.
+    /// </summary>
+    public static readonly TimeSpan FollowUpAfterNewConfig = TimeSpan.FromMinutes(2);
+
     private readonly JsonArray _catalog = RuleCatalogExport.ToJson();
     private bool _cacheChecked;
     private long _knownVersion;
@@ -95,6 +101,7 @@ public sealed class CloudConfigSource(
 
             if (poll.Config is { } document)
             {
+                _nextPoll = now + (FollowUpAfterNewConfig < _pollInterval ? FollowUpAfterNewConfig : _pollInterval);
                 await cache.SaveAsync(document, cancellationToken).ConfigureAwait(false);
                 _knownVersion = document.Version;
                 result = CloudConfigMapper.Map(document, key);
