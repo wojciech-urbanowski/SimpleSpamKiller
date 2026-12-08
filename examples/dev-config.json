@@ -1,0 +1,65 @@
+// Wzór lokalnego pliku konfiguracji dla `simplespamkiller check --config …` (etap 1, zanim konfiguracja przyjdzie z chmury).
+// Skopiuj do local/ (poza repozytorium) i wpisz prawdziwe konto – plik zawiera hasło jawnym tekstem.
+{
+  // Okno przeglądu wstecznego w dniach (domyślnie 7).
+  "lookBackDays": 7,
+
+  "accounts": [
+    {
+      "address": "konto@o2.pl",
+      "login": null,            // login IMAP; null = adres
+      "password": "HASLO",
+      "provider": "o2",
+      "spamFolder": null,       // null = folder \Junk wskazany przez serwer, inaczej „Spam”
+      "intervalMinutes": 2,     // etap 2
+      "idle": false,            // etap 2
+      "enabled": true
+    }
+  ],
+
+  // Instancje reguł; mode: active (przenosi), test (tylko pokazuje dopasowanie), off.
+  "rules": [
+    {
+      "id": "o2-ads",
+      "definition": "sender-name-ends-with",
+      "name": "Reklamy o2",
+      "mode": "active",
+      "parameters": { "address": "o2@o2.pl", "text": " /o2" }
+    },
+    {
+      "id": "lottery",
+      "definition": "subject-contains",
+      "name": "Loterie (na próbę)",
+      "mode": "test",
+      "parameters": { "text": "szczęśliwy dzień" }
+    },
+    {
+      "id": "newsletters",
+      "definition": "sender-address-in",
+      "name": "Czarna lista – adresy",
+      "mode": "active",
+      "parameters": { "addresses": [ "newsletter@example.com", "noreply@example.org" ] }
+    },
+    {
+      "id": "spam-domains",
+      "definition": "sender-domain-in",
+      "name": "Czarna lista – domeny",
+      "mode": "active",
+      "parameters": { "domains": [ "spam.example" ] }
+    },
+    {
+      "id": "olx-scam",
+      "definition": "sender-and-body-contains-any",
+      "name": "Fałszywe OLX ze skracaczami linków",
+      "mode": "active",
+      "parameters": { "sender": "noreply@olx.pl", "fragments": [ "://reurl.cc/", "://rb.gy/" ] }
+    },
+    {
+      "id": "old-unread",
+      "definition": "mark-old-read",
+      "name": "Stare nieprzeczytane",
+      "mode": "active",
+      "parameters": { "days": 7 }
+    }
+  ]
+}

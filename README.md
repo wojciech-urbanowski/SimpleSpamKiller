@@ -11,10 +11,13 @@ skrzynki o2 ◄── IMAP ── agent na Raspberry Pi ── co 15 min: „czy
 ```
 
 Reguły to definicje wbudowane w program (np. „temat kończy się na [tekst]”, „adres nadawcy jest w domenie [domena]”),
-z których w panelu tworzy się instancje z parametrami (np. temat kończy się na `" /o2"`). Instancja może być aktywna,
+z których w panelu tworzy się instancje z parametrami (np. reklamy o2: nadawca `o2@o2.pl`, a jego nazwa kończy się na
+`" /o2"`). Instancja może być aktywna,
 próbna (tylko odnotowuje w raporcie, co by wycięła) albo wyłączona.
 
-**Stan:** etap 0 – szkielet rozwiązania. Agent jeszcze niczego nie robi.
+**Stan:** etap 1 – silnik reguł i jednorazowe sprawdzenie skrzynek z lokalnego pliku konfiguracji
+(`simplespamkiller check --config PLIK [--dry-run]`, wzór pliku: [examples/dev-config.json](examples/dev-config.json)).
+Praca ciągła, raport, chmura i panel – w kolejnych etapach.
 
 Dokumenty: [docs/ARCHITEKTURA.md](docs/ARCHITEKTURA.md) – jak to jest zbudowane i dlaczego ·
 [docs/ROADMAP.md](docs/ROADMAP.md) – plan etapów · [docs/HISTORIA.md](docs/HISTORIA.md) – dziennik prób i decyzji ·

@@ -3,6 +3,35 @@
 Dziennik prób na żywo i decyzji, z datami (najnowsze na górze). Stan obecny opisuje [ARCHITEKTURA.md](ARCHITEKTURA.md),
 plan – [ROADMAP.md](ROADMAP.md).
 
+## 2026-12-08 – etap 1: silnik reguł i IMAP
+
+- **Serwer IMAP o2** (`poczta.o2.pl:993`, TLS) przed zalogowaniem ogłasza: `IMAP4rev1 UIDPLUS LITERAL+ CHILDREN NAMESPACE
+  XLIST ID IDLE MOVE XAOL-MOVE AUTH=PLAIN` – jest więc IDLE (tryb IDLE per konto ma sens), MOVE (przeniesienie jednym
+  poleceniem, bez EXPUNGE całego folderu jak w starym programie), UIDPLUS (`UID EXPUNGE`) i XLIST (folder spamu
+  rozpoznawalny bez nazwy). SPECIAL-USE przed zalogowaniem nie ma (po zalogowaniu – do sprawdzenia).
+- **Logowanie na konto testowe** najpierw odrzucone (loginem krótkim i pełnym adresem): „Logowanie nie powiodło się.
+  Sprawdź dane logowania lub aktywuj dostęp przez IMAP w interfejsie WWW”. Hasło ze starego programu było nieaktualne
+  (stary program najpewniej od dawna nie sprawdzał tego konta – reklamy o2 leżały w Odebranych), a dostęp IMAP wyłączony.
+  Po zmianie hasła i **włączeniu dostępu IMAP na poczta.o2.pl** logowanie działa **krótkim loginem** (część adresu przed
+  `@`) – konto bez włączonego IMAP odrzuca każde logowanie tym samym komunikatem.
+- **Po zalogowaniu** rozszerzenia te same (bez SPECIAL-USE). Foldery: `INBOX`, `Drafts`, `Sent`, `Spam` (`\Junk` z XLIST –
+  `SpecialFolder.Junk` go znajduje), `Trash`. Odebrane konta testowego: ok. 10 tys. wiadomości.
+- **Reklamy o2** mają końcówkę „ /o2” w **nazwie nadawcy**, a adres `o2@o2.pl`, np. `"Play /o2" <o2@o2.pl>`; temat jest
+  zwykły. Wiadomości samej Poczty o2 (`poczta@o2.pl`, `co_nowego@o2.pl`, `powiadomienia@o2.pl`, nazwa „Poczta o2”) nie są
+  reklamami partnerów. Reguła ze starego programu (`sender-name-ends-with`: `o2@o2.pl` + „ /o2”) jest więc trafna, a wariant
+  z tematem niepotrzebny.
+- **Próby na żywo** (`ImapLiveTests`, APPEND, bez wysyłania) przeszły: tryb próbny bez zmian, potem przeniesienie do Spam
+  trzech dopasowanych (nazwa nadawcy, temat z polskimi znakami po RFC 2047, OLX z linkiem w HTML), reguła próbna tylko
+  odnotowana, stara wiadomość oznaczona; sprzątanie kompletne (sprawdzone osobno). Skutek uboczny zgodny z opisem testu:
+  reguła „oznacz stare” oznaczyła jako przeczytane 864 stare nieprzeczytane wiadomości konta testowego.
+- **`check --dry-run --days 60`** z regułami starego programu (`local/dev-config.json`): 216 sprawdzonych wiadomości, 4
+  reklamy o2 do przeniesienia, ok. 12 s.
+- Uwaga na później: newsletter z tematem w 8-bitowym ISO-8859-2 bez deklaracji kodowania pokazuje się jako „Ju¿ jutro” –
+  reguły na tematach z polskimi literami takich nadawców nie trafią (poprawka dekodowania – w razie potrzeby).
+- **MailKit 5.0** (nowa wersja główna): możliwości serwera to zbiór (`Capabilities.Contains(ImapCapability.Idle)`), a nie
+  flagi; jest `ImapIdleSession` (`client.CreateIdleSession()`, `WaitForChangesAsync()`) – sam odnawia IDLE i przechodzi
+  na NOOP, gdy serwer IDLE nie ma; przyda się w etapie 2.
+
 ## 2026-12-08 – start projektu
 
 - **Stary program** (`Urb.SimpleSpamKiller`, .NET 10, MailKit, uruchamiany na Pi skryptem) zachował się tylko jako binaria.

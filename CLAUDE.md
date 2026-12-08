@@ -14,16 +14,25 @@ Przeczytaj najpierw: [docs/ARCHITEKTURA.md](docs/ARCHITEKTURA.md) (projekt i dec
 dotnet build SimpleSpamKiller.slnx -c Release
 dotnet test --solution SimpleSpamKiller.slnx -c Release        # xunit.v3 na Microsoft Testing Platform (global.json)
 dotnet run --project src/SimpleSpamKiller.Agent -- --help
+dotnet run --project src/SimpleSpamKiller.Agent -- check --config local/dev-config.json --dry-run   # jedno sprawdzenie, tylko odczyt
+$env:SSK_IMAP_TESTS='1'; dotnet test --solution SimpleSpamKiller.slnx -c Release   # z próbami na żywo (local/test-account.json)
 ```
+
+Próby na żywo wkładają wiadomości do Odebranych konta testowego (IMAP APPEND), nic nie wysyłają i sprzątają po sobie;
+reguła „oznacz stare jako przeczytane” oznacza przy tym stare nieprzeczytane wiadomości konta testowego. `check` bez
+`--dry-run` naprawdę przenosi wiadomości – na kontach innych niż testowe tylko na prośbę użytkownika.
 
 ## Mapa
 
-- `src/SimpleSpamKiller.Core` – logika bez wejścia/wyjścia (reguły, silnik, pętle kont, raport); `AppInfo` (wersja z
-  `Directory.Build.props`, repozytorium).
-- `src/SimpleSpamKiller.Mail` – MailKit (IMAP, SMTP Gmail). `src/SimpleSpamKiller.Data` – SQLite agenta.
+- `src/SimpleSpamKiller.Core` – logika bez wejścia/wyjścia: `Config` (model, `LocalConfigLoader`, `MailProviders`),
+  `Rules` (`RuleCatalog` – definicje; identyfikatorów nie zmieniaj, `RuleSet`, `TextMatch`), `Mailbox` (interfejsy
+  skrzynki), `Checking` (`AccountChecker` – jedno sprawdzenie konta); `AppInfo` (wersja z `Directory.Build.props`).
+- `src/SimpleSpamKiller.Mail` – MailKit 5 (`ImapMailboxConnector`/`ImapMailboxSession`; później SMTP Gmail). `src/SimpleSpamKiller.Data` – SQLite agenta.
 - `src/SimpleSpamKiller.Cloud` – klient Supabase agenta. `src/SimpleSpamKiller.Cloud.Admin` – narzędzia właściciela (Npgsql).
 - `src/SimpleSpamKiller.Agent` – CLI `simplespamkiller`.
-- `tests/SimpleSpamKiller.Tests` – testy; pliki repozytorium przez `RepoFiles.Find`.
+- `tests/SimpleSpamKiller.Tests` – testy na atrapach (`Fakes.cs`: skrzynka, wiadomość, zegar), próby na żywo
+  `ImapLiveTests`; pliki repozytorium przez `RepoFiles.Find`.
+- `examples/` – wzory: `dev-config.json` (plik dla `check`), `test-account.json` (konto do prób na żywo).
 - `local/` – **poza repozytorium** (`.gitignore`): plik administratora, dane konta testowego, robocze bazy i dzienniki.
 
 ## Konwencje

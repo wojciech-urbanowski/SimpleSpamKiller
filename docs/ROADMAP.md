@@ -2,7 +2,7 @@
 
 Architektura i decyzje: [ARCHITEKTURA.md](ARCHITEKTURA.md). Każdy etap kończy się czymś, co działa i da się sprawdzić.
 
-## Etap 0 – repozytorium i szkielet
+## Etap 0 – repozytorium i szkielet (gotowy 2026-12-08)
 
 - Publiczne repozytorium `wojciech-urbanowski/SimpleSpamKiller`, licencja AGPL-3.0-or-later.
 - `SimpleSpamKiller.slnx`, `Directory.Build.props` (wersja, `TreatWarningsAsErrors`), `global.json` (Microsoft Testing
@@ -13,7 +13,7 @@ Architektura i decyzje: [ARCHITEKTURA.md](ARCHITEKTURA.md). Każdy etap kończy 
 
 Gotowe, gdy: `dotnet build` i `dotnet test` przechodzą lokalnie i w CI.
 
-## Etap 1 – silnik reguł i IMAP (jednorazowy przebieg na komputerze)
+## Etap 1 – silnik reguł i IMAP (gotowy 2026-12-08)
 
 - Core: definicje reguł z katalogu startowego, silnik (tryby aktywna/próbna/wyłączona), model konfiguracji.
 - Mail: skrzynka o2 (połączenie, `STATUS`, pobieranie nowych UID i okna wstecznego, `MOVE` do Spam, `mark-old-read`).

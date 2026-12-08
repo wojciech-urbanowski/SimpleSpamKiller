@@ -45,10 +45,10 @@ skrypty instalacji); agent stoi na tym samym Pi co nadawca Glebosaurusa (rasp3, 
 
 ## Reguły
 
-**Definicja reguły** jest w kodzie (C#): stały identyfikator (np. `subject-ends-with`), nazwa i opis po polsku, lista
-parametrów (nazwa, rodzaj: tekst, lista tekstów, adres, domena, liczba), czego potrzebuje z wiadomości (koperta i
-nagłówki albo także treść), akcja (przenieś do Spam albo oznacz jako przeczytane) i funkcja dopasowania. Nowa definicja =
-nowa wersja programu.
+**Definicja reguły** jest w kodzie (C#, `Core/Rules/RuleCatalog.cs`): stały identyfikator (np. `subject-ends-with`),
+nazwa i opis po polsku, lista parametrów (rodzaje: tekst, lista tekstów, adres, lista adresów, lista domen, liczba dni),
+akcja (przenieś do Spam albo oznacz jako przeczytane) i funkcja dopasowania. Treść wiadomości pobiera dopiero reguła,
+która jej potrzebuje, i tylko gdy przeszedł jej warunek na nadawcę. Nowa definicja = nowa wersja programu.
 
 **Instancja reguły** powstaje w panelu: definicja + wartości parametrów, nazwa/notatka i tryb:
 
@@ -56,7 +56,9 @@ nowa wersja programu.
 - **próbna** – dopasowanie trafia tylko do dziennika i raportu („byłoby wycięte”) – do sprawdzania nowych reguł;
 - **wyłączona**.
 
-Instancje są na razie globalne (wszystkie konta). Reguły per konto to później osobna tabela wyjątków – zmiana addytywna,
+Kolejność sprawdzania: najpierw reguły aktywne (pierwsza pasująca przenosi wiadomość), potem próbne – reguła próbna nigdy
+nie zasłania aktywnej. Instancja z błędnymi parametrami albo nieznaną definicją jest pomijana i zgłaszana, pozostałe
+działają. Instancje są na razie globalne (wszystkie konta). Reguły per konto to później osobna tabela wyjątków – zmiana addytywna,
 bez przebudowy obecnego modelu.
 
 **Katalog definicji publikuje agent** (`catalog_put` przy starcie, gdy zmienił się skrót katalogu), a panel buduje z niego
@@ -70,19 +72,22 @@ NFC. Spacje na brzegach parametru się liczą (przykład: `" /o2"`), więc panel
 
 | Identyfikator | Reguła | Parametry | Skąd |
 |---|---|---|---|
-| `sender-address-is` | adres nadawcy to dokładnie [adres] | adres | stara czarna lista (pełne adresy) |
-| `sender-domain-is` | adres nadawcy jest w domenie [domena] lub jej poddomenie | domena | stara czarna lista (wpisy `@domena`) |
-| `sender-contains` | nadawca (nazwa lub adres) zawiera [tekst] | tekst | – |
+| `sender-address-in` | adres nadawcy jest jednym z [adresy] | lista adresów | stara czarna lista (pełne adresy) |
+| `sender-domain-in` | adres nadawcy jest w domenie [domeny] lub jej poddomenie | lista domen | stara czarna lista (wpisy `@domena`) |
+| `sender-contains` | nadawca w postaci „Nazwa <adres>” zawiera [tekst] | tekst | – |
 | `sender-name-ends-with` | adres nadawcy [adres], a nazwa nadawcy kończy się na [tekst] | adres, tekst | stara reguła „o2 spam” (`o2@o2.pl` + `" /o2"`) |
 | `subject-ends-with` | temat kończy się na [tekst] | tekst | przykład z założeń |
 | `subject-contains` | temat zawiera [tekst] | tekst | – |
 | `sender-and-body-contains-any` | nadawca zawiera [tekst], a treść zawiera którykolwiek z [lista] | tekst, lista | stara reguła z treścią (OLX + skracacze linków) |
 | `mark-old-read` | oznacz jako przeczytane nieprzeczytane starsze niż [N] dni | liczba | stare „Mark old as read” (7 dni) |
 
+Czarna lista to listy w jednej instancji (decyzja z 2026-12-08), a nie osobna instancja na każdy adres – stara lista
+miała ponad 20 wpisów. Wpisy domen wolno podać jak w starym programie (`@domena.pl>`) – są normalizowane.
+
 Uwagi ze starego programu (odtworzone z DLL, kodu źródłowego nie było):
 
-- reguła „o2 spam” sprawdzała `" /o2"` w nagłówku **From** (nazwa nadawcy), nie w temacie – który wariant stosuje o2,
-  sprawdzimy na koncie testowym; katalog ma oba;
+- reguła „o2 spam” sprawdzała `" /o2"` w nagłówku **From** (nazwa nadawcy), nie w temacie – i słusznie: reklamy o2 mają
+  postać `"Marka /o2" <o2@o2.pl>` ze zwykłym tematem (sprawdzone 2026-12-08, HISTORIA.md);
 - czarna lista porównywała **cały** nagłówek From z wpisem (`HashSet.Contains` – równość, nie „zawiera”), więc wpisy w
   rodzaju `@domena.pl>` najpewniej nigdy nie trafiały; nowe definicje porównują adres i domenę wprost;
 - porównania były wrażliwe na wielkość liter; nowe nie są.
@@ -99,8 +104,8 @@ Uwagi ze starego programu (odtworzone z DLL, kodu źródłowego nie było):
   wiadomości z ostatnich N dni (ustawienie, domyślnie 7). Dzięki temu nowa reguła działa też na spam, który już leży.
 - **Pobieranie oszczędne:** najpierw koperta i potrzebne nagłówki; treść (tylko części tekstowe, z limitem rozmiaru) –
   dopiero gdy reguła treściowa przeszła wstępny warunek (np. nadawca OLX).
-- **Akcja:** `UID MOVE` do Spam (folder z atrybutem `\Junk` ze SPECIAL-USE albo z profilu dostawcy – w o2 „Spam”); serwer
-  bez MOVE → `COPY` + `\Deleted` + `UID EXPUNGE` tylko tych UID. `mark-old-read` to wyszukanie po stronie serwera
+- **Akcja:** `UID MOVE` do Spam (folder wskazany w koncie, inaczej z atrybutem `\Junk` z SPECIAL-USE albo XLIST, inaczej
+  z profilu dostawcy – w o2 „Spam”); o2 ma MOVE i UIDPLUS (HISTORIA.md, 2026-12-08). `mark-old-read` to wyszukanie po stronie serwera
   (`UNSEEN BEFORE data`) i `STORE +FLAGS \Seen` – raz na godzinę i przy przeglądzie wstecznym.
 - **Dostawcy:** profil `o2` (host, port, folder Spam). Później ogólny IMAP (host, port, folder) i profile innych dostawców.
 - **Konfiguracja z chmury** co 15 min (odstęp ustawiany w panelu), ostatnia dobra kopia na dysku – agent startuje i pracuje
@@ -219,7 +224,9 @@ blokadę pliku. Prawdziwą usługę instaluje i aktualizuje użytkownik.
 
 ## Ryzyka i niewiadome
 
-- o2: obsługa IDLE, MOVE i SPECIAL-USE oraz format reklam o2 (nazwa nadawcy czy temat) – sprawdzimy w etapie 1.
+- o2 odrzuca logowanie IMAP, dopóki w ustawieniach skrzynki na poczta.o2.pl nie jest włączony dostęp z programów
+  pocztowych – komunikat jest ten sam co przy złym haśle, więc panel i raport muszą o tym podpowiadać. Logowanie działa
+  krótkim loginem (część adresu przed `@`); pełnego adresu jako loginu nie sprawdzono przy włączonym IMAP.
 - o2 może ograniczać częste logowania – dlatego stałe połączenia zamiast logowania przy każdym sprawdzeniu.
 - Darmowy Supabase: uśpienie po 7 dniach bez ruchu (prawdziwy projekt podtrzymuje agent, próbny trzeba czasem wznowić
   ręcznie); brak kopii zapasowych (dane konfiguracji są małe – kopia przez `cloud backup` albo eksport z panelu, później).
