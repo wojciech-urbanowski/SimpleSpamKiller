@@ -4,7 +4,7 @@
 
 import { start } from './shell.js';
 import { h, kv } from './format.js';
-import { ACTION_LABEL, definitionOf, loadConfig, MODE_LABEL, MODES, MODE_TONE, parameterSummary, save } from './model.js';
+import { ACTION_LABEL, definitionOf, loadConfig, MODE_LABEL, MODES, MODE_TONE, parameterSummary, save, visibleText } from './model.js';
 import {
   button, confirmingButton, errorBox, field, form, input, intInput, intValue, linesValue, listValue, noteBox, select, submitButton, textarea
 } from './ui.js';
@@ -99,8 +99,19 @@ function parameterField(parameter, value) {
   switch (parameter.kind) {
     case 'text': {
       const control = input('text', 'off', { value: value ?? '', spellcheck: false });
+      const element = field(label, control, 'Dokładnie szukany fragment, bez cudzysłowów. Spacje na początku i końcu też się liczą.');
+      // Podgląd na żywo: spacje na brzegach widoczne jako ␣ (przykład z reklam o2: nazwa nadawcy kończy się na „␣/o2”).
+      const preview = h('div', 'muted small');
+      const show = () => {
+        preview.textContent = control.value === ''
+          ? ''
+          : `Szukany tekst: „${visibleText(control.value)}”${/^ | $/.test(control.value) ? ' (␣ = spacja)' : ''}`;
+      };
+      control.addEventListener('input', show);
+      show();
+      element.append(preview);
       return {
-        element: field(label, control, 'Spacje na początku i końcu się liczą (np. „ /o2” – ze spacją).'),
+        element,
         read: () => {
           if (control.value.trim() === '') throw new Error(`${label}: wpisz tekst.`);
           return control.value;

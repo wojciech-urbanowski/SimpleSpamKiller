@@ -18,6 +18,8 @@
 //       Różnica: bez pg_safeupdate (pilnuje go test EveryUpdateAndDeleteInMigrationsHasWhere).
 //   dotnet run tools/web-preview.cs -- passwords   odszyfrowuje kluczem z local/preview/agent-key.pem hasła zapisane w
 //       próbnym projekcie i mówi tylko, czy się udało (sprawdzenie szyfrowania w przeglądarce; hasła są pokazowe)
+//   dotnet run tools/web-preview.cs -- reset   czyści dane SimpleSpamKillera w próbnym projekcie i usuwa właściciela
+//       pokazowego (konto wlasciciel@example.com w Auth); inni właściciele zostają
 //   dotnet run tools/web-preview.cs -- static  [--port 8483]
 //       same pliki web/ na loopbacku – do prawdziwego logowania (Supabase Auth, TOTP) bez GitHub Pages; odnośnik:
 //       simplespamkiller cloud web-link --admin local/cloud-admin.test.json --page http://127.0.0.1:8483/
@@ -60,11 +62,14 @@ switch (args.FirstOrDefault())
         return 0;
     case "passwords":
         return await Seed.CheckPasswordsAsync(data, keyFile);
+    case "reset":
+        await Seed.ResetAsync(data);
+        return 0;
     case "serve":
         await Serve.RunAsync(data, Path.Combine(repository, "web"), port ?? 8482, args.Contains("--no-totp"));
         return 0;
     default:
-        Console.Error.WriteLine("Użycie: dotnet run tools/web-preview.cs -- seed | serve [--port 8482] [--no-totp] | passwords | static [--port 8483]");
+        Console.Error.WriteLine("Użycie: dotnet run tools/web-preview.cs -- seed | serve [--port 8482] [--no-totp] | passwords | reset | static [--port 8483]");
         return 2;
 }
 
@@ -89,10 +94,7 @@ static class Demo
 // ======================================================================================================================
 static class Seed
 {
-    public static async Task RunAsync(NpgsqlDataSource data, string keyFile)
-    {
-        await MigrationRunner.ApplyAsync(data, Migration.Embedded(), null, CancellationToken.None);
-        await ExecAsync(data, """
+    private const string DataReset = """
             delete from spamkiller.enrollment_codes where true;
             delete from spamkiller.agents where true;
             delete from spamkiller.accounts where true;
@@ -101,6 +103,19 @@ static class Seed
             delete from spamkiller.catalog where true;
             update spamkiller.settings set gmail_address = null, gmail_password_enc = null, gmail_password_key = null,
                    report_recipients = '{}', look_back_days = 7, poll_minutes = 15 where id = 1;
+            """;
+
+    /// <summary>Dane SimpleSpamKillera precz, właściciel pokazowy (i jego konto w Auth) precz; inni właściciele zostają.</summary>
+    public static async Task ResetAsync(NpgsqlDataSource data)
+    {
+        await ExecAsync(data, DataReset + "delete from auth.users where id = @u;", ("u", Demo.OwnerId));
+        Console.WriteLine("Dane SimpleSpamKillera w próbnym projekcie wyczyszczone, właściciel pokazowy usunięty.");
+    }
+
+    public static async Task RunAsync(NpgsqlDataSource data, string keyFile)
+    {
+        await MigrationRunner.ApplyAsync(data, Migration.Embedded(), null, CancellationToken.None);
+        await ExecAsync(data, DataReset + """
             insert into auth.users (instance_id, id, aud, role, email, created_at, updated_at)
             values ('00000000-0000-0000-0000-000000000000', @u, 'authenticated', 'authenticated', @e, now(), now())
             on conflict (id) do nothing;

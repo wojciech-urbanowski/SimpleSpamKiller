@@ -23,11 +23,11 @@ Gotowe, gdy: `dotnet build` i `dotnet test` przechodzą lokalnie i w CI.
 
 Gotowe, gdy: jeden przebieg na koncie testowym przenosi do Spam dokładnie wiadomości pasujące do reguł.
 
-## Etap 2 – agent ciągły i raport dzienny
+## Etap 2 – agent ciągły i raport dzienny (gotowy 2026-12-08)
 
-Stan 2026-12-08: pętle kont (odstęp, IDLE), SQLite, raport (budowa, harmonogram, wysyłka Gmail), `run`, `mail-preview`,
-dziennik, blokada i SIGTERM gotowe; `run` sprawdzony na koncie testowym (IDLE – 3 s), raport przez Gmail wysłany,
-przeładowanie konfiguracji w trakcie pracy działa. W toku: kilkugodzinny przebieg na koncie testowym.
+Pętle kont (odstęp, IDLE), SQLite, raport (budowa, harmonogram, wysyłka Gmail), `run`, `mail-preview`, dziennik, blokada
+i SIGTERM; na koncie testowym: IDLE – 3 s, raport przez Gmail wysłany, przeładowanie konfiguracji w trakcie pracy,
+trzygodzinny przebieg bez błędów poza dwoma zerwaniami IDLE przez o2 z udanym ponowieniem (HISTORIA.md).
 
 - Pętle kont (odstęp per konto, IDLE z siatką bezpieczeństwa, ponowne łączenie z rosnącym odstępem).
 - SQLite: stan kont (UIDVALIDITY, ostatni UID), dziennik akcji, wysłane raporty; przegląd wsteczny po zmianie reguł.
@@ -54,12 +54,11 @@ kluczem agenta; sprawdzone na projekcie próbnym (HISTORIA.md). Projekt prawdziw
 
 Gotowe, gdy: konfiguracja wgrana `cloud import` na próbny projekt dociera do agenta, a stan agenta wraca do bazy.
 
-## Etap 4 – panel WWW
+## Etap 4 – panel WWW (gotowy 2026-12-08 na projekcie próbnym)
 
-Stan 2026-12-08: funkcje SQL strony (migracja `owner_web`, testy na projekcie próbnym), `web/` (Stan, Konta, Reguły,
-Ustawienia z sekcją Agent), szyfrowanie haseł w przeglądarce, `cloud web-link`, podgląd `tools/web-preview.cs`, publikacja
-na Pages – gotowe i sprawdzone podglądem (udawane logowanie, prawdziwe funkcje SQL). Zostało: logowanie prawdziwym kontem
-Supabase Auth z TOTP na projekcie próbnym i przejście „konto i reguła z panelu → agent”.
+Funkcje SQL strony (migracja `owner_web`), `web/` na GitHub Pages (Stan, Konta, Reguły, Ustawienia z sekcją Agent),
+szyfrowanie haseł w przeglądarce, `cloud web-link`, podgląd `tools/web-preview.cs`. Sprawdzone na projekcie próbnym z
+prawdziwym logowaniem (hasło + TOTP): konto i reguła dodane w panelu dotarły do agenta po ok. 1 min (HISTORIA.md).
 
 - `web/` na GitHub Pages; logowanie (hasło + TOTP) przeniesione z Glebosaurusa; odnośnik z adresem projektu.
 - Strony: Stan, Konta (hasła szyfrowane w przeglądarce), Reguły (formularze z katalogu definicji), Ustawienia, Agent.

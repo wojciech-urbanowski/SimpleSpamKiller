@@ -23,6 +23,7 @@ dotnet run --project src/SimpleSpamKiller.Agent -- cloud status --admin local/cl
 dotnet run --project src/SimpleSpamKiller.Agent -- cloud web-link --admin local/cloud-admin.test.json [--page http://127.0.0.1:8483/]   # odnośnik do panelu
 dotnet run tools/web-preview.cs -- seed      # dane pokazowe na PRÓBNYM projekcie (czyści go), potem:
 dotnet run tools/web-preview.cs -- serve     # panel z udawanym logowaniem na prawdziwych funkcjach SQL (.claude/launch.json: panel-podglad)
+dotnet run tools/web-preview.cs -- reset     # czyści dane i właściciela pokazowego (prawdziwi właściciele zostają)
 ```
 
 Próby na żywo wkładają wiadomości do Odebranych konta testowego (IMAP APPEND), nic nie wysyłają i sprzątają po sobie;

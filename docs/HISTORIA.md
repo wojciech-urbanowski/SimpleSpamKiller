@@ -3,6 +3,21 @@
 Dziennik prób na żywo i decyzji, z datami (najnowsze na górze). Stan obecny opisuje [ARCHITEKTURA.md](ARCHITEKTURA.md),
 plan – [ROADMAP.md](ROADMAP.md).
 
+## 2026-12-08 – etap 4: panel na Pages z prawdziwym logowaniem
+
+- GitHub Pages włączone (źródło: GitHub Actions); workflow „Panel WWW” opublikował `web/` po pushu, CI zielone – test
+  zgodności szyfrowania strony z programem wykonał się w Node (162 testy, pominięte tylko 4 próby na żywo).
+- Projekt próbny: konto Supabase Auth założone przez użytkownika, logowanie na Pages hasłem i dodanie TOTP z kodu QR,
+  `cloud owner` – panel działa na prawdziwym Auth i Data API.
+- Przejście „panel → agent”: kod rejestracji z panelu, `enroll` agenta na komputerze (klucz zachowany), `run` z
+  konfiguracją z chmury (odstęp sprawdzania konfiguracji ustawiony w panelu na 1 min). Konto testowe dodane w panelu z
+  hasłem wpisanym w przeglądarce – agent pobrał wersję po ok. 1 min, odszyfrował hasło i zalogował się (IDLE, 27 wiadomości
+  w oknie 7 dni); reguła próbna dodana w panelu – następna wersja po ok. 1 min, pętla konta od nowa z ponownym przeglądem
+  wstecznym.
+- Reguła dostała tekst „ /o2.pl” (spacja i ukośnik z przykładu w podpowiedzi) zamiast „o2.pl”, więc nic nie trafiła –
+  podpowiedź pola tekstu zmieniona, pod polem podgląd na żywo „Szukany tekst: „␣/o2.pl”” ze spacjami na brzegach jako ␣.
+- o2 zerwało IDLE 47 s po połączeniu („połączenie zostało gwałtownie zamknięte”) – nowe połączenie udało się od razu.
+
 ## 2026-12-08 – etap 4: panel WWW
 
 - **Decyzje użytkownika:** każda zmiana w panelu zapisywana od razu (bez szkicu i „Opublikuj”; kontrola wersji jak w
@@ -27,7 +42,8 @@ plan – [ROADMAP.md](ROADMAP.md).
 
 - `run` z IDLE od 10:00 do 13:00 na koncie testowym, raport z 10:04 wysłany. o2 zerwało połączenie IDLE dwa razy (10:29 i
   12:09, „The IMAP server has unexpectedly disconnected”); natychmiastowe ponowne połączenie zawiodło tym samym błędem, a
-  ponowienie po minucie się udało (dziennik tego nie pokazywał – stąd wpis „połączenie przywrócone”). Poza tym bez błędów.
+  ponowienie po minucie się udało (dziennik tego nie pokazywał – stąd wpis „połączenie przywrócone”). Poza tym bez błędów;
+  koniec o 13:00:43 czysto (kod 0). Etap 2 gotowy.
 
 ## 2026-12-08 – etap 3: chmura na projekcie próbnym
 
