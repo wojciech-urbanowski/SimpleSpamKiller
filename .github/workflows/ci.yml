@@ -1,0 +1,27 @@
+# Budowanie i testy przy każdym pushu do main i każdym PR. Testy na żywo (IMAP, SQL w chmurze) są tu pomijane –
+# uruchamia się je ręcznie z plikami z local/.
+name: CI
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+
+permissions:
+  contents: read
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v7
+
+      - uses: actions/setup-dotnet@v6
+        with:
+          dotnet-version: 11.0.x
+
+      - name: Budowanie
+        run: dotnet build SimpleSpamKiller.slnx -c Release
+
+      - name: Testy
+        run: dotnet test --solution SimpleSpamKiller.slnx -c Release --no-build

@@ -1,0 +1,12 @@
+<Project Sdk="Microsoft.NET.Sdk">
+
+  <!-- Lokalna baza SQLite agenta: stan kont (UIDVALIDITY, ostatni UID), dziennik akcji, wysłane raporty. -->
+  <PropertyGroup>
+    <TargetFramework>net11.0</TargetFramework>
+  </PropertyGroup>
+
+  <ItemGroup>
+    <ProjectReference Include="..\SimpleSpamKiller.Core\SimpleSpamKiller.Core.csproj" />
+  </ItemGroup>
+
+</Project>

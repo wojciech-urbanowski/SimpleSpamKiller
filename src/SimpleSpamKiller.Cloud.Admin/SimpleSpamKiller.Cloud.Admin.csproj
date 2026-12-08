@@ -1,0 +1,13 @@
+<Project Sdk="Microsoft.NET.Sdk">
+
+  <!-- Narzędzia właściciela: połączenie z bazą (Npgsql, pooler sesji, VerifyFull), migracje, właściciel, import
+       konfiguracji z lokalnego pliku. Hasło bazy tylko na komputerze właściciela – nigdy na agencie. -->
+  <PropertyGroup>
+    <TargetFramework>net11.0</TargetFramework>
+  </PropertyGroup>
+
+  <ItemGroup>
+    <ProjectReference Include="..\SimpleSpamKiller.Core\SimpleSpamKiller.Core.csproj" />
+  </ItemGroup>
+
+</Project>

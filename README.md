@@ -1,0 +1,33 @@
+# SimpleSpamKiller
+
+Bezobsługowy agent .NET 11 na Raspberry Pi, który pilnuje skrzynek pocztowych (na razie o2.pl) i przenosi do folderu
+Spam wiadomości pasujące do reguł. Konta i reguły ustawia się na stronie WWW dostępnej z internetu (logowanie hasłem i
+kodem TOTP); strona i agent rozmawiają z bazą w chmurze Supabase (darmowy plan). Na koniec dnia agent wysyła raport
+mailem.
+
+```
+skrzynki o2 ◄── IMAP ── agent na Raspberry Pi ── co 15 min: „czy jest nowa konfiguracja?” ──► Supabase ◄── panel WWW
+                              └── raport dzienny ──► Gmail
+```
+
+Reguły to definicje wbudowane w program (np. „temat kończy się na [tekst]”, „adres nadawcy jest w domenie [domena]”),
+z których w panelu tworzy się instancje z parametrami (np. temat kończy się na `" /o2"`). Instancja może być aktywna,
+próbna (tylko odnotowuje w raporcie, co by wycięła) albo wyłączona.
+
+**Stan:** etap 0 – szkielet rozwiązania. Agent jeszcze niczego nie robi.
+
+Dokumenty: [docs/ARCHITEKTURA.md](docs/ARCHITEKTURA.md) – jak to jest zbudowane i dlaczego ·
+[docs/ROADMAP.md](docs/ROADMAP.md) – plan etapów · [docs/HISTORIA.md](docs/HISTORIA.md) – dziennik prób i decyzji ·
+[CLAUDE.md](CLAUDE.md) – kontekst dla pracy nad kodem z asystentem AI.
+
+## Budowanie i testy
+
+```powershell
+dotnet build SimpleSpamKiller.slnx -c Release
+dotnet test --solution SimpleSpamKiller.slnx -c Release
+dotnet run --project src/SimpleSpamKiller.Agent -- --help
+```
+
+## Licencja
+
+[AGPL-3.0-or-later](LICENSE).

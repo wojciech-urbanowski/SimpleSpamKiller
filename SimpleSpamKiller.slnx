@@ -1,0 +1,13 @@
+<Solution>
+  <Folder Name="/src/">
+    <Project Path="src/SimpleSpamKiller.Core/SimpleSpamKiller.Core.csproj" />
+    <Project Path="src/SimpleSpamKiller.Mail/SimpleSpamKiller.Mail.csproj" />
+    <Project Path="src/SimpleSpamKiller.Data/SimpleSpamKiller.Data.csproj" />
+    <Project Path="src/SimpleSpamKiller.Cloud/SimpleSpamKiller.Cloud.csproj" />
+    <Project Path="src/SimpleSpamKiller.Cloud.Admin/SimpleSpamKiller.Cloud.Admin.csproj" />
+    <Project Path="src/SimpleSpamKiller.Agent/SimpleSpamKiller.Agent.csproj" />
+  </Folder>
+  <Folder Name="/tests/">
+    <Project Path="tests/SimpleSpamKiller.Tests/SimpleSpamKiller.Tests.csproj" />
+  </Folder>
+</Solution>

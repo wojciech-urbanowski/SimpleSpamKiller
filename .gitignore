@@ -1,0 +1,27 @@
+bin/
+obj/
+.vs/
+.idea/
+*.user
+TestResults/
+publish/
+artifacts/
+
+# Robocze pliki właściciela: plik administratora (hasło bazy), dane konta testowego, konfiguracja próbna, bazy, dzienniki
+local/
+
+# Sekrety agenta – na wypadek konfiguracji poza local/
+*.token
+*.pem
+*.key
+
+# Dane robocze agenta: dzienniki i lokalna baza
+logs/
+*.db
+*.db-wal
+*.db-shm
+
+# Pliki robocze Claude Code (blokady, lokalne ustawienia)
+.claude/scheduled_tasks.lock
+.claude/settings.local.json
+.claude/worktrees/

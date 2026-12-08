@@ -1,0 +1,9 @@
+<Project Sdk="Microsoft.NET.Sdk">
+
+  <!-- Logika bez operacji wejścia/wyjścia: konfiguracja, katalog definicji i silnik reguł, pętle kont, raport dzienny.
+       Poczta, chmura i lokalna baza są za interfejsami, a czas – TimeProvider, więc całość testuje się na atrapach. -->
+  <PropertyGroup>
+    <TargetFramework>net11.0</TargetFramework>
+  </PropertyGroup>
+
+</Project>

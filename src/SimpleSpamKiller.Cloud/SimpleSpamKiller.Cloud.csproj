@@ -1,0 +1,13 @@
+<Project Sdk="Microsoft.NET.Sdk">
+
+  <!-- Klient chmury dla agenta: funkcje SQL Supabase przez Data API (sam HttpClient), token agenta, para kluczy
+       i odszyfrowanie haseł, ostatnia dobra kopia konfiguracji. -->
+  <PropertyGroup>
+    <TargetFramework>net11.0</TargetFramework>
+  </PropertyGroup>
+
+  <ItemGroup>
+    <ProjectReference Include="..\SimpleSpamKiller.Core\SimpleSpamKiller.Core.csproj" />
+  </ItemGroup>
+
+</Project>

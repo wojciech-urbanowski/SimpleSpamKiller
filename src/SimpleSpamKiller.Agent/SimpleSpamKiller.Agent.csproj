@@ -1,0 +1,20 @@
+<Project Sdk="Microsoft.NET.Sdk">
+
+  <!-- CLI i agent (usługa systemd na Raspberry Pi OS; działa też na Windows do prób).
+       Na Pi paczka zależna od frameworka (linux-arm64, runtime .NET 11 instaluje właściciel) – ARCHITEKTURA.md. -->
+  <PropertyGroup>
+    <OutputType>Exe</OutputType>
+    <TargetFramework>net11.0</TargetFramework>
+    <AssemblyName>simplespamkiller</AssemblyName>
+    <RootNamespace>SimpleSpamKiller.Agent</RootNamespace>
+  </PropertyGroup>
+
+  <ItemGroup>
+    <ProjectReference Include="..\SimpleSpamKiller.Core\SimpleSpamKiller.Core.csproj" />
+    <ProjectReference Include="..\SimpleSpamKiller.Mail\SimpleSpamKiller.Mail.csproj" />
+    <ProjectReference Include="..\SimpleSpamKiller.Data\SimpleSpamKiller.Data.csproj" />
+    <ProjectReference Include="..\SimpleSpamKiller.Cloud\SimpleSpamKiller.Cloud.csproj" />
+    <ProjectReference Include="..\SimpleSpamKiller.Cloud.Admin\SimpleSpamKiller.Cloud.Admin.csproj" />
+  </ItemGroup>
+
+</Project>

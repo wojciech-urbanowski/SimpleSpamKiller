@@ -1,0 +1,16 @@
+<Project>
+  <PropertyGroup>
+    <Nullable>enable</Nullable>
+    <ImplicitUsings>enable</ImplicitUsings>
+    <LangVersion>latest</LangVersion>
+    <TreatWarningsAsErrors>true</TreatWarningsAsErrors>
+    <Deterministic>true</Deterministic>
+    <!-- Jedno źródło wersji dla wszystkich projektów (AppInfo.Version); podbijana tylko przy wydaniu. -->
+    <Version>0.0.1</Version>
+    <!-- Licencja: AGPL-3.0-or-later (LICENSE); widać ją we właściwościach plików .dll. -->
+    <Authors>Wojciech Urbanowski</Authors>
+    <Company>Wojciech Urbanowski</Company>
+    <Product>SimpleSpamKiller</Product>
+    <Copyright>Copyright (C) 2026 Wojciech Urbanowski. Licencja AGPL-3.0-or-later.</Copyright>
+  </PropertyGroup>
+</Project>

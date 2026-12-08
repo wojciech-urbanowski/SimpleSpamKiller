@@ -1,0 +1,12 @@
+<Project Sdk="Microsoft.NET.Sdk">
+
+  <!-- MailKit: skrzynki IMAP (odstęp, IDLE, MOVE do Spam), profile dostawców (o2), wysyłka raportu przez Gmail (SMTP). -->
+  <PropertyGroup>
+    <TargetFramework>net11.0</TargetFramework>
+  </PropertyGroup>
+
+  <ItemGroup>
+    <ProjectReference Include="..\SimpleSpamKiller.Core\SimpleSpamKiller.Core.csproj" />
+  </ItemGroup>
+
+</Project>
