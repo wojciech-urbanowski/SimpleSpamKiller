@@ -17,7 +17,8 @@ internal static class CloudCommand
         "  cloud agent-code --admin PLIK --name NAZWA [--hours H] [--confirm]\n" +
         "                                                         jednorazowy kod rejestracji agenta (enroll)\n" +
         "  cloud import --admin PLIK --config LOKALNY [--confirm] konta, reguły i ustawienia z lokalnego pliku do chmury\n" +
-        "              (zastępuje konfigurację w chmurze; hasła szyfrowane kluczem zarejestrowanego agenta)";
+        "              (zastępuje konfigurację w chmurze; hasła szyfrowane kluczem zarejestrowanego agenta)\n" +
+        "  cloud web-link --admin PLIK [--page ADRES]             odnośnik do panelu WWW z adresem projektu (bez sekretów)";
 
     public static async Task<int> RunAsync(string[] args, CancellationToken cancellationToken)
     {
@@ -61,6 +62,9 @@ internal static class CloudCommand
         }
 
         Console.WriteLine($"Chmura: {admin}");
+        if (action == "web-link")
+            return WebLink(admin, options);
+
         await using var dataSource = admin.CreateDataSource();
         try
         {
@@ -89,6 +93,32 @@ internal static class CloudCommand
             Console.Error.WriteLine(e.Message);
             return 1;
         }
+    }
+
+    private static int WebLink(CloudAdminSettings admin, Dictionary<string, string> options)
+    {
+        if (admin.PublishableKey is not { } key)
+        {
+            Console.Error.WriteLine("W pliku administratora brak publishableKey (klucz publikowalny: Project Settings → API Keys).");
+            return 2;
+        }
+
+        OwnerWebLink link;
+        try
+        {
+            link = OwnerWebLink.Create(options.GetValueOrDefault("page", OwnerWebLink.DefaultPage), admin.Url.ToString(), key);
+        }
+        catch (InvalidDataException e)
+        {
+            Console.Error.WriteLine(e.Message);
+            return 2;
+        }
+
+        Console.WriteLine("Odnośnik do panelu (otwórz go raz w każdej przeglądarce – zapamięta projekt; nie zawiera sekretów):");
+        Console.WriteLine(link.ToUri());
+        Console.WriteLine("Logowanie: konto z panelu Supabase (Authentication → Users → Add user); TOTP dodaje strona przy pierwszym " +
+                          "logowaniu, a właścicielem czyni konto dopiero: cloud owner --email ADRES --confirm.");
+        return 0;
     }
 
     private static async Task<int> MigrateAsync(NpgsqlDataSource dataSource, bool confirm, CancellationToken cancellationToken)

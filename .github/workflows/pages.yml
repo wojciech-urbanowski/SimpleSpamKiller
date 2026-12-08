@@ -1,0 +1,47 @@
+# Panel WWW (etap 4, ARCHITEKTURA.md, „Panel WWW”): katalog web/ jako GitHub Pages – po każdym pushu do main, który
+# zmienia web/ (decyzja użytkownika 2026-12-08), i ręcznie (Actions → Panel WWW → Run workflow). Strona nie ma adresu
+# projektu Supabase w kodzie; dostaje go z odnośnika „simplespamkiller cloud web-link”. Gdy baza nie ma migracji, której
+# strona potrzebuje, panel mówi „Baza wymaga migracji” zamiast błędów. W ustawieniach repozytorium: Pages → Source:
+# GitHub Actions.
+name: Panel WWW
+
+on:
+  push:
+    branches: [main]
+    paths: ['web/**', '.github/workflows/pages.yml']
+  workflow_dispatch:
+
+permissions:
+  contents: read
+  pages: write
+  id-token: write
+
+concurrency:
+  group: pages
+  cancel-in-progress: false
+
+jobs:
+  deploy:
+    runs-on: ubuntu-24.04
+    environment:
+      name: github-pages
+      url: ${{ steps.deployment.outputs.page_url }}
+    steps:
+      - uses: actions/checkout@v7
+
+      # Moduły ES bez kroku budowania – sprawdzamy tylko składnię, zanim strona wyjdzie.
+      - name: Składnia skryptów
+        run: |
+          for f in web/*.js; do
+            cp "$f" "$RUNNER_TEMP/check.mjs"
+            node --check "$RUNNER_TEMP/check.mjs" || { echo "::error file=$f::błąd składni"; exit 1; }
+          done
+
+      - uses: actions/configure-pages@v6
+
+      - uses: actions/upload-pages-artifact@v5
+        with:
+          path: web
+
+      - id: deployment
+        uses: actions/deploy-pages@v5

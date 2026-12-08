@@ -262,6 +262,34 @@ public class CloudConfigSourceTests
         Assert.DoesNotContain("Play", status.ToJsonString());
     }
 
+    [Fact]
+    public async Task StatusCarriesConfigProblemsAndLastReport()
+    {
+        // Hasło nadawcy dla innego klucza i reguła z nieznaną definicją: agent pracuje dalej, a panel widzi oba problemy
+        // (problem hasła konta idzie w stanie konta – lastError).
+        var config = Config(4) with
+        {
+            Gmail = new CloudGmail("nadawca@example.com", AgentKeys.Encrypt(TestKeys.Other.PublicKey, "haslo"), TestKeys.Other.Fingerprint),
+            Rules = [new CloudRule("x", "no-such-rule", "Nieznana", "active", [])],
+        };
+        _store.Reports.Add(new SentReport(new DateOnly(2026, 12, 7), Start.AddDays(-2), Start.AddDays(-1), Start.AddDays(-1)));
+        _status.ReportProblem = "Raport za 08.12.2026 nie wyszedł: brak nadawcy (adres Gmail albo hasło aplikacji).";
+        _api.Responses.Enqueue(new PollResult(4, 15, false, config));
+        _api.Responses.Enqueue(new PollResult(4, 15, false, null));
+
+        var source = Source();
+        await source.LoadIfChangedAsync(Token);
+        _time.Advance(CloudConfigSource.FollowUpAfterNewConfig);
+        await source.LoadIfChangedAsync(Token);
+
+        var status = _api.Polls[1].Status;
+        var problems = status["problems"]!.AsArray().Select(p => p!.GetValue<string>()).ToList();
+        Assert.Contains(problems, p => p.Contains("innego klucza", StringComparison.Ordinal));
+        Assert.Contains(problems, p => p.Contains("Nieznana", StringComparison.Ordinal));
+        Assert.Equal("2026-12-07", status["report"]!["lastDay"]!.GetValue<string>());
+        Assert.Contains("brak nadawcy", status["report"]!["problem"]!.GetValue<string>());
+    }
+
     private sealed class MemoryCache : ICloudConfigCache
     {
         private string? _json;

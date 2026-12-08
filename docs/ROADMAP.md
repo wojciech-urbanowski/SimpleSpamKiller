@@ -56,6 +56,11 @@ Gotowe, gdy: konfiguracja wgrana `cloud import` na próbny projekt dociera do ag
 
 ## Etap 4 – panel WWW
 
+Stan 2026-12-08: funkcje SQL strony (migracja `owner_web`, testy na projekcie próbnym), `web/` (Stan, Konta, Reguły,
+Ustawienia z sekcją Agent), szyfrowanie haseł w przeglądarce, `cloud web-link`, podgląd `tools/web-preview.cs`, publikacja
+na Pages – gotowe i sprawdzone podglądem (udawane logowanie, prawdziwe funkcje SQL). Zostało: logowanie prawdziwym kontem
+Supabase Auth z TOTP na projekcie próbnym i przejście „konto i reguła z panelu → agent”.
+
 - `web/` na GitHub Pages; logowanie (hasło + TOTP) przeniesione z Glebosaurusa; odnośnik z adresem projektu.
 - Strony: Stan, Konta (hasła szyfrowane w przeglądarce), Reguły (formularze z katalogu definicji), Ustawienia, Agent.
 - Testy strony (CSP, brak kodu inline i wstawiania HTML), podgląd lokalny na próbnym projekcie.

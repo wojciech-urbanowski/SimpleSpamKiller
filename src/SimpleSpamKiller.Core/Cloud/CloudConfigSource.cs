@@ -37,6 +37,7 @@ public sealed class CloudConfigSource(
     public static readonly TimeSpan FollowUpAfterNewConfig = TimeSpan.FromMinutes(2);
 
     private readonly JsonArray _catalog = RuleCatalogExport.ToJson();
+    private IReadOnlyList<string> _problems = [];
     private bool _cacheChecked;
     private long _knownVersion;
     private TimeSpan _pollInterval = DefaultPollInterval;
@@ -75,7 +76,7 @@ public sealed class CloudConfigSource(
             {
                 _knownVersion = cached.Version;
                 _pollInterval = PollInterval(cached.PollMinutes);
-                result = CloudConfigMapper.Map(cached, key);
+                result = Map(cached);
                 logger.LogInformation("Konfiguracja z kopii na dysku (wersja {Version}).", cached.Version);
             }
         }
@@ -104,7 +105,7 @@ public sealed class CloudConfigSource(
                 _nextPoll = now + (FollowUpAfterNewConfig < _pollInterval ? FollowUpAfterNewConfig : _pollInterval);
                 await cache.SaveAsync(document, cancellationToken).ConfigureAwait(false);
                 _knownVersion = document.Version;
-                result = CloudConfigMapper.Map(document, key);
+                result = Map(document);
                 logger.LogInformation("Nowa konfiguracja z chmury (wersja {Version}).", document.Version);
             }
         }
@@ -123,6 +124,14 @@ public sealed class CloudConfigSource(
         return result;
     }
 
+    /// <summary>Konfiguracja dla agenta i jej problemy dla panelu (hasła, raport, reguły pominięte przez agenta).</summary>
+    private AgentConfig Map(CloudConfigDocument document)
+    {
+        var config = CloudConfigMapper.Map(document, key);
+        _problems = [.. config.ProblemList, .. RuleSet.Compile(config.Rules).Problems.Select(p => p.Message)];
+        return config;
+    }
+
     private async Task<CloudConfigDocument?> LoadCacheAsync(CancellationToken cancellationToken)
     {
         try
@@ -137,8 +146,8 @@ public sealed class CloudConfigSource(
     }
 
     /// <summary>
-    /// Krótki stan dla panelu (decyzja użytkownika 2026-12-08): wersja, start, stan kont i liczniki dnia – bez nadawców i
-    /// tematów wiadomości.
+    /// Krótki stan dla panelu (decyzja użytkownika 2026-12-08): wersja, start, stan kont i liczniki dnia, problemy
+    /// konfiguracji, ostatni raport – bez nadawców i tematów wiadomości.
     /// </summary>
     private async Task<JsonObject> BuildStatusAsync(DateTimeOffset now, CancellationToken cancellationToken)
     {
@@ -164,6 +173,7 @@ public sealed class CloudConfigSource(
             });
         }
 
+        var lastReport = await store.GetLastReportAsync(cancellationToken).ConfigureAwait(false);
         return new JsonObject
         {
             ["version"] = AppInfo.Version,
@@ -171,6 +181,13 @@ public sealed class CloudConfigSource(
             ["startedAt"] = Time(status.StartedAt),
             ["keyFingerprint"] = key.Fingerprint,
             ["accounts"] = accounts,
+            ["problems"] = new JsonArray([.. _problems.Select(p => (JsonNode?)JsonValue.Create(p))]),
+            ["report"] = new JsonObject
+            {
+                ["lastDay"] = lastReport?.Day.ToString("yyyy-MM-dd", CultureInfo.InvariantCulture),
+                ["lastSentAt"] = Time(lastReport?.SentAt),
+                ["problem"] = status.ReportProblem,
+            },
         };
     }
 

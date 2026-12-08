@@ -105,6 +105,8 @@ public sealed class AccountWorker(
             await store.SaveAccountStateAsync(
                 new AccountState(account.Address, result.UidValidity, result.LastUid, rules.Fingerprint, now), cancellationToken).ConfigureAwait(false);
             status.ReportSuccess(account.Address, now);
+            if (_failures > 0)
+                logger.LogInformation("{Account}: połączenie przywrócone (po {Failures} nieudanych próbach).", account.Address, _failures);
             _failures = 0;
             Log(result, scope);
             return new CheckOutcome(true, null, result);

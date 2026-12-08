@@ -1,0 +1,17 @@
+{
+  "version": "0.0.1",
+  "configurations": [
+    {
+      "name": "panel-podglad",
+      "runtimeExecutable": "dotnet",
+      "runtimeArgs": ["run", "tools/web-preview.cs", "--", "serve", "--port", "8482"],
+      "port": 8482
+    },
+    {
+      "name": "panel-statyczny",
+      "runtimeExecutable": "dotnet",
+      "runtimeArgs": ["run", "tools/web-preview.cs", "--", "static", "--port", "8483"],
+      "port": 8483
+    }
+  ]
+}

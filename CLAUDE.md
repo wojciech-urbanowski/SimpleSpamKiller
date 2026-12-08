@@ -20,6 +20,9 @@ dotnet run --project src/SimpleSpamKiller.Agent -- mail-preview --sample --out l
 $env:SSK_IMAP_TESTS='1'; dotnet test --solution SimpleSpamKiller.slnx -c Release   # z próbami na żywo (local/test-account.json)
 $env:SSK_CLOUD_TESTS='1'; dotnet test --solution SimpleSpamKiller.slnx -c Release  # SQL na PRÓBNYM Supabase (czyści go; local/cloud-admin.test.json)
 dotnet run --project src/SimpleSpamKiller.Agent -- cloud status --admin local/cloud-admin.test.json   # cloud migrate|owner|agent-code|import: bez --confirm tylko plan
+dotnet run --project src/SimpleSpamKiller.Agent -- cloud web-link --admin local/cloud-admin.test.json [--page http://127.0.0.1:8483/]   # odnośnik do panelu
+dotnet run tools/web-preview.cs -- seed      # dane pokazowe na PRÓBNYM projekcie (czyści go), potem:
+dotnet run tools/web-preview.cs -- serve     # panel z udawanym logowaniem na prawdziwych funkcjach SQL (.claude/launch.json: panel-podglad)
 ```
 
 Próby na żywo wkładają wiadomości do Odebranych konta testowego (IMAP APPEND), nic nie wysyłają i sprzątają po sobie;
@@ -47,6 +50,10 @@ użytkownika.
 - `supabase/migrations/` – schemat `spamkiller` i funkcje SQL. **Zastosowanej migracji nie zmieniaj** (suma kontrolna) –
   zmiana schematu to nowa migracja; każde UPDATE/DELETE z WHERE (pg_safeupdate w Data API, pilnuje test).
 - `src/SimpleSpamKiller.Agent` – CLI `simplespamkiller`.
+- `web/` – panel (GitHub Pages, `.github/workflows/pages.yml`): moduły ES bez budowania; `shell.js` (logowanie z TOTP,
+  `REQUIRED_MIGRATION` – podbij przy nowej funkcji `owner_*`), `supabase.js`, `model.js` (zapis z wersją), `crypto.js`
+  (szyfrowanie haseł kluczem agenta), strony `status|accounts|rules|settings.js`. Dane tylko jako tekst (bez
+  `innerHTML`), CSP bez skryptów inline – pilnuje `WebPanelTests`. `tools/web-preview.cs` – podgląd na próbnym projekcie.
 - `tests/SimpleSpamKiller.Tests` – testy na atrapach (`Fakes.cs`: skrzynka, wiadomość, zegar), próby na żywo
   `ImapLiveTests`; pliki repozytorium przez `RepoFiles.Find`.
 - `examples/` – wzory: `dev-config.json` (plik dla `check`), `test-account.json` (konto do prób na żywo).

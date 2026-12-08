@@ -20,6 +20,15 @@ jobs:
         with:
           dotnet-version: 11.0.x
 
+      # Panel WWW (web/) to moduły ES bez kroku budowania – tu tylko składnia; Node przyda się też testowi zgodności
+      # szyfrowania haseł strony z programem (WebPanelTests).
+      - name: Składnia skryptów panelu
+        run: |
+          for f in web/*.js; do
+            cp "$f" "$RUNNER_TEMP/check.mjs"
+            node --check "$RUNNER_TEMP/check.mjs" || { echo "::error file=$f::błąd składni"; exit 1; }
+          done
+
       - name: Budowanie
         run: dotnet build SimpleSpamKiller.slnx -c Release
 

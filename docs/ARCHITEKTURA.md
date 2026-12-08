@@ -39,6 +39,11 @@ Plan prac: [ROADMAP.md](ROADMAP.md).
 7. **Agent odsyła do chmury krótki stan** (przy sprawdzaniu konfiguracji): wersja, ostatni kontakt, stan każdego konta,
    liczniki dnia – bez nadawców i tematów wiadomości.
 8. **Problemy tylko w raporcie dziennym** – bez natychmiastowych maili.
+9. **Panel zapisuje każdą zmianę od razu** (przycisk przy koncie, regule, ustawieniach – bez szkicu i „Opublikuj”); każdy
+   zapis to nowa wersja konfiguracji z kontrolą współbieżności.
+10. **Nowa reguła dodana w panelu startuje jako próbna** – raport pokazuje, co by wycięła; aktywną robi się ją jednym
+    kliknięciem.
+11. **Panel publikowany na GitHub Pages po każdym pushu do main zmieniającym `web/`** (i ręcznie).
 
 Założenia (do zmiany na prośbę): licencja AGPL-3.0-or-later (część kodu przejdzie z Glebosaurusa – strona, logowanie,
 skrypty instalacji); agent stoi na tym samym Pi co nadawca Glebosaurusa (rasp3, runtime .NET 11 w `/opt/dotnet`).
@@ -164,7 +169,8 @@ Funkcje agenta (rola `anon`, token w parametrze, w bazie tylko skrót tokenu; b�
 - `agent_catalog_put(token, skrót, definicje, wersja programu)`.
 
 Stan agenta (decyzja 7): wersja, komputer, start, odcisk klucza i dla każdego konta tryb, ostatnie sprawdzenie i sukces,
-błąd, liczniki dnia (przeniesione, próbne, oznaczone, błędy) – bez nadawców i tematów.
+błąd, liczniki dnia (przeniesione, próbne, oznaczone, błędy); problemy konfiguracji (hasło nadawcy dla innego klucza,
+pominięte reguły) i ostatni raport (dzień, wysyłka, powód, dla którego nie wyszedł) – bez nadawców i tematów.
 
 **Dlaczego to „ekstra lekkie”:** jedno wywołanie HTTPS co 15 min (96 dziennie), zapytanie ok. 300 B, odpowiedź bez zmian
 ok. 50 B, w bazie odczyt jednego wiersza po indeksie i aktualizacja wiersza agenta. Stan jedzie tym samym wywołaniem – bez
@@ -172,9 +178,17 @@ osobnych zapytań. Przy okazji wywołania utrzymują darmowy projekt w ruchu (Su
 Koszt: zmiana z panelu dociera do agenta najpóźniej po 15 min (panel podaje przybliżoną godzinę).
 
 Funkcje strony (rola `authenticated`, każda zaczyna od `require_owner()`: konto w `owners` i token `aal2`, czyli
-zalogowanie z TOTP): na razie `owner_info` (wersja schematu); w etapie 4 `owner_state`, `owner_config` (bez sekretów –
-hasło tylko jako „ustawione dla klucza …, data”), zapis kont, reguł i ustawień (z `config_version` – kontrola
-współbieżności, walidacja w bazie), `owner_agent_code` (kod rejestracji), `owner_agent_revoke`.
+zalogowanie z TOTP; migracja `owner_web`):
+
+- `owner_info` – przy wejściu na stronę: e-mail, czas bazy, zastosowane migracje (strona sprawdza, czy ma swoją);
+- `owner_config` – cała konfiguracja bez sekretów (hasło tylko jako „ustawione, dla klucza …, kiedy”), katalog definicji,
+  aktywny agent z kluczem publicznym (do szyfrowania haseł) i stanem, niewykorzystany kod rejestracji;
+- zapis (decyzja 9) – `owner_account_save | owner_account_delete | owner_rule_save | owner_rule_mode | owner_rule_delete |
+  owner_settings_save`, każdy z wersją konfiguracji, którą widziała strona: inna wersja w bazie to konflikt (SQLSTATE
+  PT409, HTTP 409 – druga karta albo import zmieniły konfigurację; 40001 odpada, bo Data API ponawia po nim transakcję w
+  kółko). Baza sprawdza dane jak program: parametry reguł względem katalogu definicji (adresy i domeny normalizowane,
+  teksty bez zmian), szyfrogram hasła tylko z odciskiem aktywnego agenta;
+- `owner_agent_code` (jednorazowy kod rejestracji, widoczny tylko w odpowiedzi) i `owner_agent_revoke`.
 
 Administracja z komputera właściciela (Npgsql przez pooler sesji, `VerifyFull` z wbudowanym certyfikatem głównym Supabase,
 hasło bazy tylko w `local/cloud-admin*.json`): `simplespamkiller cloud migrate | status | owner | agent-code | import`;
@@ -201,17 +215,26 @@ plikiem agenta bierze konfigurację z chmury (`CloudConfigSource`), z lokalnym p
 
 ## Panel WWW
 
-- Statyczna strona w `web/` (moduły ES bez budowania i bez npm), GitHub Pages z tego repozytorium. Logowanie Supabase Auth
-  (hasło → TOTP → token `aal2`), `fetch` bez supabase-js. Pliki `supabase.js`, `shell.js`, `ui.js` przejdą z Glebosaurusa
-  i zostaną dostosowane.
-- Adres projektu Supabase nie jest w kodzie: strona dostaje go z odnośnika `…#url=…&key=…` i zapamiętuje w przeglądarce.
+- Statyczna strona w `web/` (moduły ES bez budowania i bez npm), GitHub Pages z tego repozytorium
+  (`.github/workflows/pages.yml`, decyzja 11). Logowanie Supabase Auth (hasło → TOTP → token `aal2`; TOTP dodaje strona
+  przy pierwszym logowaniu), `fetch` bez supabase-js. `supabase.js`, `shell.js`, `ui.js`, `format.js`, `qr.js` i arkusz
+  pochodzą z Glebosaurusa.
+- Adres projektu Supabase nie jest w kodzie: strona dostaje go z odnośnika `…#url=…&key=…` (`simplespamkiller cloud web-link
+  --admin PLIK`) i zapamiętuje w przeglądarce. Odnośnik do innego projektu – tylko po potwierdzeniu.
 - Strona leży pod tym samym źródłem co strona Glebosaurusa (`wojciech-urbanowski.github.io`), więc dzieli z nią
-  `localStorage` – klucze z własnym przedrostkiem, osobna sesja.
-- CSP w `<meta>`, bez skryptów inline, dane wstawiane wyłącznie jako tekst, układ pod telefon, motyw jasny i ciemny.
-- Strony: **Stan** (agent: ostatni kontakt, wersja; konta: ostatnie sprawdzenie, błąd, liczniki dnia; „zmiany dotrą do
-  agenta ok. HH:MM”), **Konta** (adres, dostawca, odstęp, IDLE, hasło), **Reguły** (instancje; nowa z katalogu definicji –
-  formularz z opisu parametrów, tryb aktywna/próbna/wyłączona), **Ustawienia** (raport: pora, odbiorcy, Gmail i hasło
-  aplikacji; odstęp sprawdzania konfiguracji; okno przeglądu wstecznego), **Agent** (kod rejestracji, odwołanie).
+  `localStorage` – klucze z przedrostkiem `simplespamkiller.`, osobna sesja.
+- CSP w `<meta>`, bez skryptów inline, dane wstawiane wyłącznie jako tekst, wyjście z cudzej ramki, układ pod telefon,
+  motyw jasny i ciemny.
+- Zakładki: **Stan** (czy agent zna najnowszą wersję i kiedy dostanie zmiany; agent: kontakt, wersja, problemy, ostatni
+  raport; konta: ostatnie sprawdzenie, błąd z podpowiedzią o IMAP w o2, liczniki dnia; odświeżanie co minutę), **Konta**
+  (adres, login – domyślnie część przed @, odstęp, IDLE, hasło, folder spamu), **Reguły** (formularz z katalogu
+  definicji, spacje na brzegach tekstów pokazane jako ␣, przełącznik trybu, nowa – próbna), **Ustawienia** (raport,
+  nadawca Gmail, sprawdzanie konfiguracji i przegląd wsteczny, agent: kod rejestracji i odwołanie).
+- Hasła (skrzynek i Gmaila) szyfruje `crypto.js` w przeglądarce (WebCrypto RSA-OAEP SHA-256) kluczem publicznym agenta z
+  `owner_config`, po sprawdzeniu, że odcisk policzony w przeglądarce zgadza się z odciskiem z bazy.
+- Podgląd: `dotnet run tools/web-preview.cs -- seed | serve | passwords | static` – dane pokazowe na próbnym projekcie,
+  strona z udawanym logowaniem na prawdziwych funkcjach SQL, sprawdzenie odszyfrowania haseł wpisanych na stronie,
+  same pliki do prawdziwego logowania.
 
 ## Struktura repozytorium
 
@@ -221,9 +244,10 @@ src/SimpleSpamKiller.Core         konfiguracja, katalog definicji i silnik regu�
 src/SimpleSpamKiller.Mail         MailKit: skrzynki IMAP (odstęp, IDLE, MOVE), profile dostawców, wysyłka Gmail (SMTP)
 src/SimpleSpamKiller.Data         SQLite: stan kont, dziennik akcji, wysłane raporty
 src/SimpleSpamKiller.Cloud        klient Supabase (HttpClient, RPC), klucze i odszyfrowanie, token, kopia konfiguracji
-src/SimpleSpamKiller.Cloud.Admin  migracje, właściciel, import (Npgsql)
+src/SimpleSpamKiller.Cloud.Admin  migracje, właściciel, import (Npgsql), odnośnik do panelu
 src/SimpleSpamKiller.Agent        CLI: run, check [--dry-run], enroll, stop, mail-preview, cloud …
 web/                              panel (GitHub Pages)
+tools/web-preview.cs              podgląd panelu na próbnym projekcie (dotnet run plik.cs)
 supabase/migrations/              schemat i funkcje SQL
 deploy/                           package-linux.ps1, install-linux.sh (z Glebosaurusa), jednostki systemd
 tests/                            Core na atrapach; integracyjne IMAP i SQL – na żądanie
@@ -242,8 +266,10 @@ miejscu (`Directory.Build.props`); każda zmiana zachowania z testem.
 - **IMAP na żywo** (na żądanie: zmienna `SSK_IMAP_TESTS=1` i plik `local/test-account.json` z danymi konta testowego o2 – nigdy w repozytorium):
   testy **wkładają** spreparowane wiadomości do Odebranych poleceniem IMAP `APPEND` – bez wysyłania maili – uruchamiają
   silnik, sprawdzają przeniesienie do Spam i sprzątają. Przy okazji rozpoznanie o2: IDLE, MOVE, SPECIAL-USE.
-- **SQL** na próbnym projekcie Supabase (na żądanie), jak w Glebosaurusie; **strona**: CSP, brak kodu inline i wstawiania
-  HTML; **instalacja Linux** w CI na `ubuntu-24.04-arm`.
+- **SQL** na próbnym projekcie Supabase (na żądanie), jak w Glebosaurusie: funkcje agenta przez prawdziwe Data API, funkcje
+  strony jako rola `authenticated` z żądaniami tokenu (konto testowe w `auth.users` zakładane i usuwane przez test);
+  **strona**: CSP, brak kodu inline i wstawiania HTML, każda funkcja wołana przez stronę w migracjach z uprawnieniem,
+  zgodność szyfrowania `web/crypto.js` z programem (Node – w CI); **instalacja Linux** w CI na `ubuntu-24.04-arm`.
 
 ## Raspberry Pi
 

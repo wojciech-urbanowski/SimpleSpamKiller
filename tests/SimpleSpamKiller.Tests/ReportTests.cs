@@ -148,9 +148,12 @@ public class ReportServiceTests
         _time.Advance(ReportService.RetryAfterFailure + TimeSpan.FromMinutes(1));
         Assert.False(await service.TickAsync(_config, rules, Token)); // to samo hasło – czeka 2 h
 
+        Assert.Contains("Gmail odrzucił logowanie", _status.ReportProblem);   // panel, zakładka Stan
+
         var corrected = _config with { Gmail = new GmailConfig("nadawca@example.com", "nowe-haslo") };
         Assert.True(await service.TickAsync(corrected, rules, Token));
         Assert.Single(_store.Reports);
+        Assert.Null(_status.ReportProblem);
     }
 
     [Fact]
@@ -160,7 +163,9 @@ public class ReportServiceTests
         var rules = RuleSet.Compile([]);
 
         Assert.False(await Service().TickAsync(_config with { Report = null }, rules, Token));
+        Assert.Null(_status.ReportProblem);   // raport wyłączony to nie problem
         Assert.False(await Service().TickAsync(_config with { Gmail = null }, rules, Token));
+        Assert.Contains("brak nadawcy", _status.ReportProblem);
         Assert.Empty(_sender.Sent);
         Assert.Empty(_store.Reports);
     }

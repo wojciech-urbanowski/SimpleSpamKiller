@@ -15,11 +15,11 @@ z których w panelu tworzy się instancje z parametrami (np. reklamy o2: nadawca
 `" /o2"`). Instancja może być aktywna,
 próbna (tylko odnotowuje w raporcie, co by wycięła) albo wyłączona.
 
-**Stan:** etap 2 – praca ciągła z lokalnym plikiem konfiguracji (`simplespamkiller run --config PLIK`, wzór:
-[examples/dev-config.json](examples/dev-config.json)): pilnowanie kont co N minut albo przez IMAP IDLE, raport dzienny
-przez Gmail, jednorazowe sprawdzenie (`check`) i podgląd raportu (`mail-preview`). W toku etap 3 – konfiguracja z chmury
-Supabase (`enroll`, `cloud …`, wzory: [examples/agent.json](examples/agent.json),
-[examples/cloud-admin.json](examples/cloud-admin.json)); panel WWW – etap 4.
+**Stan:** etap 4 – panel WWW ([web/](web/), GitHub Pages: Stan, Konta, Reguły, Ustawienia; logowanie hasłem i TOTP,
+hasła skrzynek szyfrowane w przeglądarce kluczem agenta). Działają już: praca ciągła agenta (`run`) z konfiguracją z
+lokalnego pliku albo z chmury Supabase (`enroll`, `cloud …`, wzory: [examples/agent.json](examples/agent.json),
+[examples/cloud-admin.json](examples/cloud-admin.json)), pilnowanie kont co N minut albo przez IMAP IDLE, raport dzienny
+przez Gmail. Następny etap: instalacja na Raspberry Pi.
 
 Dokumenty: [docs/ARCHITEKTURA.md](docs/ARCHITEKTURA.md) – jak to jest zbudowane i dlaczego ·
 [docs/ROADMAP.md](docs/ROADMAP.md) – plan etapów · [docs/HISTORIA.md](docs/HISTORIA.md) – dziennik prób i decyzji ·

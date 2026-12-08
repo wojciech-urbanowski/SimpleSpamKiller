@@ -1,6 +1,6 @@
 namespace SimpleSpamKiller.Core.Agent;
 
-/// <summary>Stan jednego konta w tej chwili (do raportu, a w etapie 3 – do chmury).</summary>
+/// <summary>Stan jednego konta w tej chwili (do raportu i do chmury – panel, zakładka Stan).</summary>
 public sealed record AccountStatus(
     string Address,
     string Mode,
@@ -18,10 +18,27 @@ public sealed class AgentStatus
 {
     private readonly Lock _lock = new();
     private readonly Dictionary<string, AccountStatus> _accounts = new(StringComparer.OrdinalIgnoreCase);
+    private string? _reportProblem;
 
     public AgentStatus(DateTimeOffset startedAt) => StartedAt = startedAt;
 
     public DateTimeOffset StartedAt { get; }
+
+    /// <summary>Dlaczego raport nie wychodzi (brak nadawcy, odrzucone logowanie do Gmaila…); null – raport w porządku.</summary>
+    public string? ReportProblem
+    {
+        get
+        {
+            lock (_lock)
+                return _reportProblem;
+        }
+
+        set
+        {
+            lock (_lock)
+                _reportProblem = value;
+        }
+    }
 
     public IReadOnlyList<AccountStatus> Accounts
     {

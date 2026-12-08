@@ -3,6 +3,32 @@
 Dziennik prób na żywo i decyzji, z datami (najnowsze na górze). Stan obecny opisuje [ARCHITEKTURA.md](ARCHITEKTURA.md),
 plan – [ROADMAP.md](ROADMAP.md).
 
+## 2026-12-08 – etap 4: panel WWW
+
+- **Decyzje użytkownika:** każda zmiana w panelu zapisywana od razu (bez szkicu i „Opublikuj”; kontrola wersji jak w
+  Glebosaurusie); nowa reguła startuje jako próbna; panel na GitHub Pages po każdym pushu do main zmieniającym `web/`.
+- Migracja `owner_web`: `owner_config` (cała konfiguracja bez szyfrogramów, katalog definicji, agent ze stanem i kluczem
+  publicznym), zapis konta, reguły, trybu reguły i ustawień z wersją (konflikt PT409 → HTTP 409), kod rejestracji i
+  odwołanie agenta. Parametry reguł baza sprawdza i normalizuje jak program (`@Promo.Example>` → `promo.example`).
+- Pułapki znalezione testem SQL: funkcja pomocnicza `STABLE` zwracająca wersję po zapisie widziała migawkę z początku
+  zapytania, czyli wersję **sprzed** zapisu – teraz `VOLATILE`; `txid_current()` w punkcie zapisu to identyfikator całej
+  transakcji, więc test wołający kilka funkcji w jednej transakcji widział jedno podbicie wersji – test woła teraz każdą
+  funkcję we własnej transakcji, jak Data API. Testy SQL przebudowują schemat próbnego projektu, gdy migracja zmieniła się
+  w trakcie prac (inna suma kontrolna), bo zastosowanej migracji runner słusznie nie przyjmuje.
+- Postgres projektu może pisać w `auth.users` – test funkcji strony zakłada konto `ssk-test-…@example.com` i je usuwa.
+- Podgląd (`tools/web-preview.cs serve`, udawane Auth, prawdziwe funkcje SQL próbnego projektu): wszystkie zakładki, dodanie
+  konta z hasłem z polskimi znakami – szyfrogram z WebCrypto agent odszyfrował (25 bajtów UTF-8, `web-preview passwords`),
+  przełączenie trybu reguły, odmowa złej domeny z komunikatem z bazy, konflikt wersji między kartami (409, „odśwież
+  stronę”), kod rejestracji z panelu, układ na telefonie 375 px.
+- Agent odsyła w stanie także problemy konfiguracji (hasło nadawcy dla innego klucza, reguły pominięte) i ostatni raport
+  z jego problemem; po udanym sprawdzeniu po błędach loguje „połączenie przywrócone”.
+
+## 2026-12-08 – etap 2: kilkugodzinny przebieg na koncie testowym
+
+- `run` z IDLE od 10:00 do 13:00 na koncie testowym, raport z 10:04 wysłany. o2 zerwało połączenie IDLE dwa razy (10:29 i
+  12:09, „The IMAP server has unexpectedly disconnected”); natychmiastowe ponowne połączenie zawiodło tym samym błędem, a
+  ponowienie po minucie się udało (dziennik tego nie pokazywał – stąd wpis „połączenie przywrócone”). Poza tym bez błędów.
+
 ## 2026-12-08 – etap 3: chmura na projekcie próbnym
 
 - Projekt próbny Supabase (osobne konto, plan Free, Central EU – Frankfurt, pooler sesji `aws-1-eu-central-1`): połączenie

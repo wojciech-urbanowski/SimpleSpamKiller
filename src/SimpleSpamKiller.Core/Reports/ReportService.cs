@@ -46,6 +46,7 @@ public sealed class ReportService(IAgentStore store, IReportSender? sender, Agen
             if (!_warnedNotConfigured)
                 logger.LogWarning("Raport za {Day} należny, ale nie ma nadawcy (sekcja gmail albo jego hasło) – raport nie wyjdzie.", Format(day));
             _warnedNotConfigured = true;
+            status.ReportProblem = $"Raport za {Format(day)} nie wyszedł: brak nadawcy (adres Gmail albo hasło aplikacji).";
             return false;
         }
 
@@ -61,11 +62,14 @@ public sealed class ReportService(IAgentStore store, IReportSender? sender, Agen
             _failedWith = config.Gmail;
             logger.LogError("Raport za {Day} nie wyszedł ({Error}) – ponowienie za {Minutes} min albo po zmianie sekcji gmail.",
                 Format(day), e.Message, retry.TotalMinutes);
+            status.ReportProblem = $"Raport za {Format(day)} nie wyszedł: {e.Message}";
             return false;
         }
 
         _retryAt = null;
         _failedWith = null;
+        _warnedNotConfigured = false;
+        status.ReportProblem = null;
 
         await store.SaveReportAsync(new SentReport(day, last?.PeriodEnd ?? status.StartedAt, now, now), cancellationToken).ConfigureAwait(false);
         logger.LogInformation("Raport za {Day} wysłany: {Subject}", Format(day), message.Subject);
