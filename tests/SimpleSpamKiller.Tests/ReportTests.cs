@@ -69,6 +69,38 @@ public class ReportServiceTests
     }
 
     [Fact]
+    public async Task FirstEverReportIsOnlyForReportTimeAfterAgentStart()
+    {
+        // Pusta baza, start 8.12 o 10:00 w Warszawie: pora 7.12 23:55 była przed startem – bez „zaległego” raportu.
+        var startedAt = new DateTimeOffset(2026, 12, 8, 9, 0, 0, TimeSpan.Zero);
+        var service = new ReportService(_store, _sender, new AgentStatus(startedAt), Agent, _time, NullLogger.Instance);
+        var rules = RuleSet.Compile([]);
+
+        _time.Now = startedAt.AddMinutes(1);
+        Assert.False(await service.TickAsync(_config, rules, Token));
+        _time.Now = ReportTime;
+        Assert.True(await service.TickAsync(_config, rules, Token));
+
+        var report = Assert.Single(_store.Reports);
+        Assert.Equal(new DateOnly(2026, 12, 8), report.Day);
+        Assert.Equal(startedAt, report.PeriodStart);
+    }
+
+    [Theory]
+    [InlineData("2026-12-08", "23:55", "2026-12-08T22:55:00+00:00")]
+    [InlineData("2026-07-08", "23:55", "2026-07-08T21:55:00+00:00")]
+    [InlineData("2027-03-28", "02:30", "2027-03-28T01:30:00+00:00")] // nie ma 02:30 przy zmianie czasu – 03:30 CEST
+    public void ReportInstantFollowsTimeZoneRules(string day, string time, string expected)
+    {
+        var warsaw = TimeZoneInfo.FindSystemTimeZoneById("Europe/Warsaw");
+        var invariant = System.Globalization.CultureInfo.InvariantCulture;
+
+        var instant = ReportSchedule.ReportInstant(DateOnly.Parse(day, invariant), TimeOnly.Parse(time, invariant), warsaw);
+
+        Assert.Equal(DateTimeOffset.Parse(expected, invariant), instant);
+    }
+
+    [Fact]
     public async Task MissedReportIsSentAfterStartAndNextOneContinuesThePeriod()
     {
         _store.Reports.Add(new SentReport(new DateOnly(2026, 12, 6), ReportTime.AddDays(-2), ReportTime.AddDays(-2), ReportTime.AddDays(-2)));
@@ -101,6 +133,23 @@ public class ReportServiceTests
         Assert.False(await service.TickAsync(_config, rules, Token));
         _time.Advance(ReportService.RetryAfterFailure);
         Assert.True(await service.TickAsync(_config, rules, Token));
+        Assert.Single(_store.Reports);
+    }
+
+    [Fact]
+    public async Task RejectedGmailLoginIsRetriedRarelyButAtOnceAfterConfigChange()
+    {
+        _sender.Failures.Enqueue(new ReportSenderAuthenticationException("Gmail odrzucił logowanie"));
+        var service = Service();
+        var rules = RuleSet.Compile([]);
+        _time.Now = ReportTime;
+
+        Assert.False(await service.TickAsync(_config, rules, Token));
+        _time.Advance(ReportService.RetryAfterFailure + TimeSpan.FromMinutes(1));
+        Assert.False(await service.TickAsync(_config, rules, Token)); // to samo hasło – czeka 2 h
+
+        var corrected = _config with { Gmail = new GmailConfig("nadawca@example.com", "nowe-haslo") };
+        Assert.True(await service.TickAsync(corrected, rules, Token));
         Assert.Single(_store.Reports);
     }
 

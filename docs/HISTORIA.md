@@ -13,6 +13,15 @@ plan – [ROADMAP.md](ROADMAP.md).
   było fałszywe – na koncie testowym zostało 7 wiadomości z prób (usunięte ręcznie po wykryciu). Sprzątanie i sprawdzenie
   szukają teraz po stronie klienta w kopertach ostatnich wiadomości, a test na końcu sprawdza, że nic nie zostało.
 - Raport dzienny: wygląd sprawdzony na danych pokazowych (`mail-preview --sample`) w widoku telefonu (375 px).
+- **Pierwsza próba wysyłki raportu przez Gmail nie wyszła:** Gmail odpowiedział `535 5.7.8 Username and Password not
+  accepted` na `AUTH PLAIN`, MailKit spróbował jeszcze `AUTH LOGIN`, a Gmail zerwał połączenie – w dzienniku zostało
+  mylące „The SMTP server has unexpectedly disconnected”. Poprawki: tylko `AUTH PLAIN` (czytelny błąd logowania),
+  odrzucone logowanie ponawiane co 2 h albo od razu po zmianie sekcji `gmail` w konfiguracji. Przyczyną był zły adres
+  konta nadawcy w konfiguracji (hasło aplikacji było dobre); po poprawce Gmail przyjął logowanie (`235 2.7.0 Accepted`).
+- **Pierwszy raport wysłany** 10:04 z `run` (pora ustawiona kilka minut naprzód; okres od startu agenta). Zmiana pory
+  w pliku w trakcie pracy: agent wczytał ją po 30 s i uruchomił pętlę konta od nowa.
+- Przy pustej bazie agent uznawał po starcie za należny raport za poprzedni dzień (pora minęła przed startem) – pierwszy
+  raport w historii agenta jest teraz tylko za porę po starcie.
 
 ## 2026-12-08 – etap 1: silnik reguł i IMAP
 

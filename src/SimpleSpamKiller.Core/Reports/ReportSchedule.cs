@@ -13,4 +13,13 @@ public static class ReportSchedule
         var today = DateOnly.FromDateTime(local.DateTime);
         return TimeOnly.FromDateTime(local.DateTime) >= time ? today : today.AddDays(-1);
     }
+
+    /// <summary>Chwila pory raportu danego dnia (w strefie raportu; przy zmianie czasu – według reguł strefy).</summary>
+    public static DateTimeOffset ReportInstant(DateOnly day, TimeOnly time, TimeZoneInfo timeZone)
+    {
+        var local = day.ToDateTime(time, DateTimeKind.Unspecified);
+        if (timeZone.IsInvalidTime(local))
+            local = local.AddHours(1); // pora w „przeskoczonej” godzinie wiosną – godzinę później
+        return new DateTimeOffset(local, timeZone.GetUtcOffset(local));
+    }
 }

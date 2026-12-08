@@ -122,7 +122,9 @@ Uwagi ze starego programu (odtworzone z DLL, kodu źródłowego nie było):
   konfiguracji, ostatni kontakt z chmurą, odkąd chmura nie odpowiada). Wysyłany zawsze – brak raportu sam mówi, że agent
   nie działa. Raport, który nie wyszedł o swojej porze (agent wyłączony), wychodzi po starcie; każdy dzień najwyżej raz
   (klucz dnia w SQLite). Raport obejmuje okres od końca poprzedniego raportu do chwili wysyłki – bez luk i powtórzeń;
-  nieudana wysyłka – ponowienie po 15 min. Błędy jednego konta są grupowane (treść, liczba, od–do), listy do 50 pozycji.
+  nieudana wysyłka – ponowienie po 15 min, a odrzucone logowanie do Gmaila – po 2 h albo od razu po zmianie konta lub
+  hasła w konfiguracji. Pierwszy raport w historii agenta jest tylko za porę po jego starcie (bez „zaległego” za dzień
+  sprzed instalacji). Błędy jednego konta są grupowane (treść, liczba, od–do), listy do 50 pozycji.
   Wygląd bez wysyłania: `mail-preview --sample` albo z dziennika agenta.
 - **Lokalnie** (`/opt/simplespamkiller/data`, właściciel – użytkownik systemowy usługi, prawa 700): plik agenta (adres
   projektu, klucz publikowalny), token agenta i klucz prywatny (pliki 600), kopia konfiguracji (hasła w niej nadal jako

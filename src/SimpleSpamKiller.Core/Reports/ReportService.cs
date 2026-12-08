@@ -15,7 +15,11 @@ public sealed class ReportService(IAgentStore store, IReportSender? sender, Agen
     /// <summary>Po nieudanej wysyłce następna próba najwcześniej po tym czasie.</summary>
     public static readonly TimeSpan RetryAfterFailure = TimeSpan.FromMinutes(15);
 
+    /// <summary>Po odrzuconym logowaniu do Gmaila – rzadziej (chyba że w konfiguracji zmieni się konto albo hasło).</summary>
+    public static readonly TimeSpan RetryAfterAuthenticationFailure = TimeSpan.FromHours(2);
+
     private DateTimeOffset? _retryAt;
+    private GmailConfig? _failedWith;
     private bool _warnedNotConfigured;
 
     /// <summary>Wysyła raport, jeśli jest należny. Zwraca true, gdy raport wyszedł.</summary>
@@ -24,12 +28,17 @@ public sealed class ReportService(IAgentStore store, IReportSender? sender, Agen
         if (config.Report is null)
             return false;
         var now = time.GetUtcNow();
-        if (_retryAt > now)
+        if (_retryAt > now && config.Gmail == _failedWith)
             return false;
 
         var day = ReportSchedule.LatestDueDay(now, config.Report.Time, config.Report.TimeZone);
         var last = await store.GetLastReportAsync(cancellationToken).ConfigureAwait(false);
         if (last is not null && last.Day >= day)
+            return false;
+
+        // Pierwszy raport w historii agenta: tylko za porę, która przypadła po starcie – nie „zaległy” za dzień,
+        // w którym agent jeszcze nie pracował.
+        if (last is null && ReportSchedule.ReportInstant(day, config.Report.Time, config.Report.TimeZone) < status.StartedAt)
             return false;
 
         if (sender is null || config.Gmail is null)
@@ -47,10 +56,16 @@ public sealed class ReportService(IAgentStore store, IReportSender? sender, Agen
         }
         catch (Exception e) when (e is not OperationCanceledException)
         {
-            _retryAt = now + RetryAfterFailure;
-            logger.LogError("Raport za {Day} nie wyszedł ({Error}) – ponowienie za {Minutes} min.", Format(day), e.Message, RetryAfterFailure.TotalMinutes);
+            var retry = e is ReportSenderAuthenticationException ? RetryAfterAuthenticationFailure : RetryAfterFailure;
+            _retryAt = now + retry;
+            _failedWith = config.Gmail;
+            logger.LogError("Raport za {Day} nie wyszedł ({Error}) – ponowienie za {Minutes} min albo po zmianie sekcji gmail.",
+                Format(day), e.Message, retry.TotalMinutes);
             return false;
         }
+
+        _retryAt = null;
+        _failedWith = null;
 
         await store.SaveReportAsync(new SentReport(day, last?.PeriodEnd ?? status.StartedAt, now, now), cancellationToken).ConfigureAwait(false);
         logger.LogInformation("Raport za {Day} wysłany: {Subject}", Format(day), message.Subject);

@@ -26,8 +26,8 @@ Gotowe, gdy: jeden przebieg na koncie testowym przenosi do Spam dokładnie wiado
 ## Etap 2 – agent ciągły i raport dzienny
 
 Stan 2026-12-08: pętle kont (odstęp, IDLE), SQLite, raport (budowa, harmonogram, wysyłka Gmail), `run`, `mail-preview`,
-dziennik, blokada i SIGTERM gotowe; `run` sprawdzony na koncie testowym (IDLE – 3 s). Brakuje prawdziwej wysyłki raportu
-(hasło aplikacji Gmail) i dłuższej pracy (godziny).
+dziennik, blokada i SIGTERM gotowe; `run` sprawdzony na koncie testowym (IDLE – 3 s), raport przez Gmail wysłany,
+przeładowanie konfiguracji w trakcie pracy działa. W toku: kilkugodzinny przebieg na koncie testowym.
 
 - Pętle kont (odstęp per konto, IDLE z siatką bezpieczeństwa, ponowne łączenie z rosnącym odstępem).
 - SQLite: stan kont (UIDVALIDITY, ostatni UID), dziennik akcji, wysłane raporty; przegląd wsteczny po zmianie reguł.

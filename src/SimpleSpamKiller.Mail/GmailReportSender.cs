@@ -20,7 +20,19 @@ public sealed class GmailReportSender : IReportSender
         var mime = BuildMessage(gmail.Address, recipients, message);
         using var client = new SmtpClient { Timeout = 60_000 };
         await client.ConnectAsync(Host, Port, SecureSocketOptions.SslOnConnect, cancellationToken).ConfigureAwait(false);
-        await client.AuthenticateAsync(gmail.Address, gmail.AppPassword, cancellationToken).ConfigureAwait(false);
+
+        // Tylko AUTH PLAIN: po odrzuconym PLAIN MailKit próbuje LOGIN, a Gmail wtedy zrywa połączenie – zamiast „535 Username
+        // and Password not accepted” zostaje mylące „unexpectedly disconnected” (HISTORIA.md, 2026-12-08).
+        client.AuthenticationMechanisms.Remove("LOGIN");
+        try
+        {
+            await client.AuthenticateAsync(gmail.Address, gmail.AppPassword, cancellationToken).ConfigureAwait(false);
+        }
+        catch (AuthenticationException e)
+        {
+            throw new ReportSenderAuthenticationException($"Gmail odrzucił logowanie {gmail.Address} – sprawdź hasło aplikacji ({e.Message})", e);
+        }
+
         await client.SendAsync(mime, cancellationToken).ConfigureAwait(false);
         await client.DisconnectAsync(quit: true, cancellationToken).ConfigureAwait(false);
     }
