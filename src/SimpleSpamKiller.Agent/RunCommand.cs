@@ -1,5 +1,7 @@
 using Microsoft.Extensions.Logging;
+using SimpleSpamKiller.Cloud;
 using SimpleSpamKiller.Core.Agent;
+using SimpleSpamKiller.Core.Cloud;
 using SimpleSpamKiller.Core.Config;
 using SimpleSpamKiller.Data;
 using SimpleSpamKiller.Mail;
@@ -16,7 +18,8 @@ internal static class RunCommand
 
     public const string Usage =
         "  run --config PLIK [--data KATALOG] [--dry-run] [--minutes N] [--verbose]\n" +
-        "              praca ciągła: pilnowanie kont, raport dzienny; plik konfiguracji jest wczytywany na nowo po zmianie;\n" +
+        "              praca ciągła: pilnowanie kont, raport dzienny; PLIK to plik agenta z sekcją cloud (konfiguracja\n" +
+        "              z chmury, po enroll) albo lokalny plik z kontami i regułami (wczytywany na nowo po zmianie);\n" +
         "              --data – baza i dziennik (domyślnie katalog pliku konfiguracji); --dry-run – nic nie jest przenoszone;\n" +
         "              --minutes – zakończ po N minutach (do prób)";
 
@@ -80,15 +83,50 @@ internal static class RunCommand
             limit.CancelAfter(TimeSpan.FromMinutes(minutes.Value));
 
         var store = await SqliteAgentStore.OpenAsync(Path.Combine(dataDirectory, SqliteAgentStore.DefaultFileName), limit.Token);
-        var host = new AgentHost(
-            new LocalFileConfigSource(configPath, logger),
-            new ImapMailboxConnector(),
-            store,
-            new GmailReportSender(),
-            TimeProvider.System,
-            logger,
-            dryRun);
-        await host.RunAsync(limit.Token);
+        var status = new AgentStatus(TimeProvider.System.GetUtcNow());
+        using var http = new HttpClient { Timeout = TimeSpan.FromSeconds(60) };
+        IConfigSource source;
+        AgentKeyPair? key = null;
+        try
+        {
+            if (AgentCloudSettings.HasCloudSection(configPath))
+            {
+                // Plik agenta z sekcją cloud: konfiguracja z chmury (etap 3); token i klucz z rejestracji (enroll).
+                var cloud = AgentCloudSettings.Load(configPath);
+                var token = AgentFiles.ReadToken(cloud.TokenPath);
+                key = AgentFiles.ReadKey(cloud.KeyPath);
+                if (token is null || key is null)
+                {
+                    Console.Error.WriteLine($"Agent nie jest zarejestrowany (brak {cloud.TokenPath} albo {cloud.KeyPath}) – najpierw enroll.");
+                    return 2;
+                }
+
+                source = new CloudConfigSource(
+                    new SupabaseAgentApi(http, cloud.Url, cloud.PublishableKey, token),
+                    key,
+                    new FileCloudConfigCache(cloud.CachePath),
+                    status,
+                    store,
+                    TimeProvider.System,
+                    logger);
+            }
+            else
+            {
+                source = new LocalFileConfigSource(configPath, logger);
+            }
+        }
+        catch (InvalidDataException e)
+        {
+            Console.Error.WriteLine(e.Message);
+            return 2;
+        }
+
+        using (key)
+        {
+            var host = new AgentHost(source, new ImapMailboxConnector(), store, new GmailReportSender(), TimeProvider.System, logger, dryRun, status);
+            await host.RunAsync(limit.Token);
+        }
+
         return 0;
     }
 }

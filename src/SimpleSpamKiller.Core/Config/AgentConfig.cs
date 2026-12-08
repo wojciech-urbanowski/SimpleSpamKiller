@@ -11,8 +11,12 @@ public sealed record AgentConfig(
     IReadOnlyList<RuleInstanceConfig> Rules,
     int LookBackDays,
     ReportConfig? Report = null,
-    GmailConfig? Gmail = null)
+    GmailConfig? Gmail = null,
+    IReadOnlyList<string>? Problems = null)
 {
+    /// <summary>Problemy konfiguracji z chmury (np. hasło nadawcy zaszyfrowane dla innego klucza) – trafiają do raportu.</summary>
+    public IReadOnlyList<string> ProblemList => Problems ?? [];
+
     /// <summary>Domyślne okno przeglądu wstecznego (dni).</summary>
     public const int DefaultLookBackDays = 7;
 }
@@ -43,6 +47,7 @@ public sealed record GmailConfig(string Address, string AppPassword)
 /// <param name="IntervalMinutes">Odstęp sprawdzania (etap 2).</param>
 /// <param name="UseIdle">IMAP IDLE (etap 2).</param>
 /// <param name="Enabled">Wyłączone konto agent pomija.</param>
+/// <param name="PasswordProblem">Hasła nie da się użyć (brak, inny klucz agenta) – konto nie jest sprawdzane, problem w raporcie.</param>
 public sealed record AccountConfig(
     string Address,
     string? Login,
@@ -51,7 +56,8 @@ public sealed record AccountConfig(
     string? SpamFolder = null,
     int IntervalMinutes = AccountConfig.DefaultIntervalMinutes,
     bool UseIdle = false,
-    bool Enabled = true)
+    bool Enabled = true,
+    string? PasswordProblem = null)
 {
     /// <summary>Domyślny odstęp sprawdzania skrzynki (min).</summary>
     public const int DefaultIntervalMinutes = 2;

@@ -17,7 +17,8 @@ public sealed class AgentHost(
     IReportSender? reportSender,
     TimeProvider time,
     ILogger logger,
-    bool dryRun = false)
+    bool dryRun = false,
+    AgentStatus? status = null)
 {
     public static readonly TimeSpan TickInterval = TimeSpan.FromSeconds(30);
 
@@ -28,7 +29,8 @@ public sealed class AgentHost(
     private CancellationTokenSource? _workersCancellation;
     private DateOnly? _lastPrune;
 
-    public AgentStatus Status { get; } = new(time.GetUtcNow());
+    /// <summary>Stan kont – wspólny z <see cref="Cloud.CloudConfigSource"/>, który odsyła go do chmury.</summary>
+    public AgentStatus Status { get; } = status ?? new(time.GetUtcNow());
 
     public AgentConfig? Config { get; private set; }
 
@@ -68,7 +70,7 @@ public sealed class AgentHost(
                 await ApplyAsync(changed).ConfigureAwait(false);
 
             if (Config is not null && Rules is not null)
-                await reports.TickAsync(Config, Rules, cancellationToken).ConfigureAwait(false);
+                await reports.TickAsync(Config, Rules, cancellationToken, configSource.StatusText).ConfigureAwait(false);
 
             var today = DateOnly.FromDateTime(time.GetLocalNow().DateTime);
             if (_lastPrune != today)
@@ -90,6 +92,8 @@ public sealed class AgentHost(
         Rules = RuleSet.Compile(config.Rules);
         foreach (var problem in Rules.Problems)
             logger.LogWarning("Pominięta reguła: {Problem}", problem.Message);
+        foreach (var problem in config.ProblemList)
+            logger.LogWarning("Problem konfiguracji: {Problem}", problem);
 
         var accounts = config.Accounts.Where(a => a.Enabled).ToList();
         Status.Retain(accounts.Select(a => a.Address));

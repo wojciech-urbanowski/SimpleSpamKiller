@@ -71,6 +71,20 @@ public sealed class AccountWorker(
     public async Task<CheckOutcome> CheckOnceAsync(CancellationToken cancellationToken)
     {
         var now = time.GetUtcNow();
+        if (account.PasswordProblem is { } passwordProblem)
+        {
+            // Bez użytecznego hasła nie ma po co się logować; konfiguracja z poprawionym hasłem uruchomi pętlę od nowa.
+            if (status.Get(account.Address)?.LastError != passwordProblem)
+            {
+                logger.LogWarning("{Account}: {Problem}", account.Address, passwordProblem);
+                await store.AddActionsAsync([new ActionRecord(now, account.Address, ActionKind.Error, Message: passwordProblem)], cancellationToken).ConfigureAwait(false);
+            }
+
+            status.SetMode(account.Address, DescribeMode(null));
+            status.ReportFailure(account.Address, now, passwordProblem);
+            return new CheckOutcome(false, AuthenticationRetryDelay);
+        }
+
         try
         {
             _session ??= await connector.ConnectAsync(account, cancellationToken).ConfigureAwait(false);

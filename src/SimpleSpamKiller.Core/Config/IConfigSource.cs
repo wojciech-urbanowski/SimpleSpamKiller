@@ -8,6 +8,9 @@ public interface IConfigSource
     /// <summary>Opis do dziennika (np. ścieżka pliku).</summary>
     string Description { get; }
 
+    /// <summary>Stan źródła do raportu (np. wersja konfiguracji i ostatni kontakt z chmurą).</summary>
+    string StatusText { get; }
+
     /// <summary>Nowa konfiguracja, gdy się zmieniła od ostatniego wywołania (pierwsze wywołanie – zawsze); inaczej null.</summary>
     Task<AgentConfig?> LoadIfChangedAsync(CancellationToken cancellationToken);
 }
@@ -21,6 +24,8 @@ public sealed class LocalFileConfigSource(string path, ILogger logger) : IConfig
     private (DateTime WriteTime, long Length)? _seen;
 
     public string Description => path;
+
+    public string StatusText => $"plik {Path.GetFileName(path)}";
 
     public Task<AgentConfig?> LoadIfChangedAsync(CancellationToken cancellationToken)
     {

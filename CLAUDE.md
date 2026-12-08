@@ -18,6 +18,8 @@ dotnet run --project src/SimpleSpamKiller.Agent -- check --config local/dev-conf
 dotnet run --project src/SimpleSpamKiller.Agent -- run --config local/run-config.json --data local/run --minutes 5 --verbose   # praca ciągła
 dotnet run --project src/SimpleSpamKiller.Agent -- mail-preview --sample --out local/preview/raport.html   # wygląd raportu, bez wysyłania
 $env:SSK_IMAP_TESTS='1'; dotnet test --solution SimpleSpamKiller.slnx -c Release   # z próbami na żywo (local/test-account.json)
+$env:SSK_CLOUD_TESTS='1'; dotnet test --solution SimpleSpamKiller.slnx -c Release  # SQL na PRÓBNYM Supabase (czyści go; local/cloud-admin.test.json)
+dotnet run --project src/SimpleSpamKiller.Agent -- cloud status --admin local/cloud-admin.test.json   # cloud migrate|owner|agent-code|import: bez --confirm tylko plan
 ```
 
 Próby na żywo wkładają wiadomości do Odebranych konta testowego (IMAP APPEND), nic nie wysyłają i sprzątają po sobie;
@@ -35,7 +37,15 @@ użytkownika.
   harmonogram i wysyłka, `DailyReportBuilder` – HTML pod telefon, `ReportSamples`); `AppInfo`.
 - `src/SimpleSpamKiller.Mail` – MailKit 5 (`ImapMailboxConnector`/`ImapMailboxSession` z IDLE, `GmailReportSender`).
 - `src/SimpleSpamKiller.Data` – `SqliteAgentStore` (schemat w `user_version`; zmiana schematu = nowa wersja z migracją). `src/SimpleSpamKiller.Data` – SQLite agenta.
-- `src/SimpleSpamKiller.Cloud` – klient Supabase agenta. `src/SimpleSpamKiller.Cloud.Admin` – narzędzia właściciela (Npgsql).
+- `Core/Cloud` – protokół chmury (`CloudProtocol`), klucze agenta (`AgentKeys` – RSA-OAEP SHA-256), `CloudConfigMapper`
+  (konfiguracja z chmury → model, odszyfrowanie haseł), `CloudConfigSource` (kopia z dysku, `agent_poll` co pollMinutes,
+  stan agenta, katalog definicji – `Rules/RuleCatalogExport`).
+- `src/SimpleSpamKiller.Cloud` – `SupabaseAgentApi` (Data API, sam HttpClient), `AgentCloudSettings` (plik agenta),
+  `AgentFiles` (token, klucz – pliki 600), `FileCloudConfigCache`.
+- `src/SimpleSpamKiller.Cloud.Admin` – narzędzia właściciela (Npgsql, `VerifyFull` z certyfikatem `supabase/prod-ca-2021.crt`):
+  `MigrationRunner`, `CloudAdmin` (właściciel, kod rejestracji, stan, import).
+- `supabase/migrations/` – schemat `spamkiller` i funkcje SQL. **Zastosowanej migracji nie zmieniaj** (suma kontrolna) –
+  zmiana schematu to nowa migracja; każde UPDATE/DELETE z WHERE (pg_safeupdate w Data API, pilnuje test).
 - `src/SimpleSpamKiller.Agent` – CLI `simplespamkiller`.
 - `tests/SimpleSpamKiller.Tests` – testy na atrapach (`Fakes.cs`: skrzynka, wiadomość, zegar), próby na żywo
   `ImapLiveTests`; pliki repozytorium przez `RepoFiles.Find`.
@@ -62,6 +72,9 @@ użytkownika.
 - Stary program (`D:\Wojtek\DEV\NET\OldSimpleSpamKiller`, same binaria) ma w DLL jawnym tekstem hasła wszystkich kont, także
   prywatnych kont rodziny – nigdy ich nie wypisuj, nie loguj i nie używaj. Nie zmieniaj niczego w jego katalogu.
 - Nie wysyłaj maili (raport, testy SMTP) bez prośby – wygląd sprawdzaj podglądem do pliku.
-- Prawdziwy projekt Supabase zmienia się tylko na prośbę (migracje i testy SQL – na projekcie próbnym).
+- Prawdziwy projekt Supabase zmienia się tylko na prośbę (migracje i testy SQL – na projekcie próbnym). Sekrety
+  właściciela: `local/cloud-admin.json` i `local/cloud-admin.test.json` (hasło bazy) – nigdy na Raspberry Pi ani w wyniku
+  poleceń; na agencie tylko plik agenta (adres projektu, klucz publikowalny) i pliki tokenu i klucza z `enroll`.
+  Adresów projektów Supabase nie wpisuj do repozytorium.
 - Tag `v*` (wydanie, które zainstalowane usługi pobiorą same) i instalacja na Pi – tylko na prośbę; usługę na Pi
   instaluje użytkownik.

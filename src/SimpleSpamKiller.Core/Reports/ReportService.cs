@@ -23,7 +23,7 @@ public sealed class ReportService(IAgentStore store, IReportSender? sender, Agen
     private bool _warnedNotConfigured;
 
     /// <summary>Wysyła raport, jeśli jest należny. Zwraca true, gdy raport wyszedł.</summary>
-    public async Task<bool> TickAsync(AgentConfig config, RuleSet rules, CancellationToken cancellationToken)
+    public async Task<bool> TickAsync(AgentConfig config, RuleSet rules, CancellationToken cancellationToken, string? configStatus = null)
     {
         if (config.Report is null)
             return false;
@@ -44,12 +44,12 @@ public sealed class ReportService(IAgentStore store, IReportSender? sender, Agen
         if (sender is null || config.Gmail is null)
         {
             if (!_warnedNotConfigured)
-                logger.LogWarning("Raport za {Day} należny, ale brak sekcji gmail w konfiguracji – raporty nie będą wysyłane.", Format(day));
+                logger.LogWarning("Raport za {Day} należny, ale nie ma nadawcy (sekcja gmail albo jego hasło) – raport nie wyjdzie.", Format(day));
             _warnedNotConfigured = true;
             return false;
         }
 
-        var message = await BuildAsync(config, rules, day, last?.PeriodEnd ?? status.StartedAt, now, cancellationToken).ConfigureAwait(false);
+        var message = await BuildAsync(config, rules, day, last?.PeriodEnd ?? status.StartedAt, now, cancellationToken, configStatus).ConfigureAwait(false);
         try
         {
             await sender.SendAsync(config.Gmail, config.Report.Recipients, message, cancellationToken).ConfigureAwait(false);
@@ -79,7 +79,8 @@ public sealed class ReportService(IAgentStore store, IReportSender? sender, Agen
         DateOnly day,
         DateTimeOffset from,
         DateTimeOffset to,
-        CancellationToken cancellationToken)
+        CancellationToken cancellationToken,
+        string? configStatus = null)
     {
         var actions = await store.GetActionsAsync(from, to, cancellationToken).ConfigureAwait(false);
         var timeZone = config.Report?.TimeZone ?? TimeZoneInfo.FindSystemTimeZoneById(ReportConfig.DefaultTimeZoneId);
@@ -94,7 +95,9 @@ public sealed class ReportService(IAgentStore store, IReportSender? sender, Agen
             rules.Problems,
             rules.ActiveMessageRules.Count + rules.MarkOldReadRules.Count(r => r.Mode == RuleMode.Active),
             rules.TestMessageRules.Count + rules.MarkOldReadRules.Count(r => r.Mode == RuleMode.Test),
-            agent));
+            agent,
+            config.ProblemList,
+            configStatus));
     }
 
     private static string Format(DateOnly day) => day.ToString("dd.MM.yyyy", CultureInfo.InvariantCulture);

@@ -161,6 +161,23 @@ public class AccountWorkerTests
     }
 
     [Fact]
+    public async Task UnusablePasswordSkipsLoginAndIsReportedOnce()
+    {
+        var account = _account with { Password = "", PasswordProblem = "Konto konto@o2.example: hasło zaszyfrowano dla innego klucza agenta" };
+        var worker = Worker(O2Rules(), account: account);
+
+        var first = await worker.CheckOnceAsync(Token);
+        var second = await worker.CheckOnceAsync(Token);
+
+        Assert.False(first.Success);
+        Assert.Equal(AccountWorker.AuthenticationRetryDelay, first.RetryAfter);
+        Assert.Equal(0, _connector.Connects);
+        Assert.Single(_store.Actions);
+        Assert.Contains("innego klucza", _status.Get(account.Address)!.LastError);
+        Assert.False(second.Success);
+    }
+
+    [Fact]
     public async Task DryRunRecordsWhatWouldHappen()
     {
         _session.Inbox.Add(FakeMessage.FromSender(5, "Play /o2", "o2@o2.pl"));

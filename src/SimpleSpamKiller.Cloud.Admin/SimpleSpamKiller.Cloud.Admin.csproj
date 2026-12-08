@@ -1,13 +1,26 @@
 <Project Sdk="Microsoft.NET.Sdk">
 
-  <!-- Narzędzia właściciela: połączenie z bazą (Npgsql, pooler sesji, VerifyFull), migracje, właściciel, import
-       konfiguracji z lokalnego pliku. Hasło bazy tylko na komputerze właściciela – nigdy na agencie. -->
+  <!-- Narzędzia właściciela: połączenie z bazą (Npgsql, pooler sesji, VerifyFull), migracje, właściciel, kod rejestracji
+       agenta, import konfiguracji z lokalnego pliku. Hasło bazy tylko na komputerze właściciela – nigdy na agencie. -->
   <PropertyGroup>
     <TargetFramework>net11.0</TargetFramework>
   </PropertyGroup>
 
   <ItemGroup>
+    <PackageReference Include="Npgsql" Version="11.0.0" />
+  </ItemGroup>
+
+  <ItemGroup>
     <ProjectReference Include="..\SimpleSpamKiller.Core\SimpleSpamKiller.Core.csproj" />
+  </ItemGroup>
+
+  <ItemGroup>
+    <InternalsVisibleTo Include="SimpleSpamKiller.Tests" />
+  </ItemGroup>
+
+  <ItemGroup>
+    <EmbeddedResource Include="..\..\supabase\migrations\*.sql" LogicalName="SimpleSpamKiller.Migrations.%(Filename)%(Extension)" />
+    <EmbeddedResource Include="..\..\supabase\prod-ca-2021.crt" LogicalName="SimpleSpamKiller.Supabase.prod-ca-2021.crt" />
   </ItemGroup>
 
 </Project>

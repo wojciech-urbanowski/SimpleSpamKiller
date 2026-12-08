@@ -1,0 +1,14 @@
+// Wzór pliku administratora projektu Supabase – dla poleceń `simplespamkiller cloud …` na komputerze właściciela.
+// To SEKRET: hasło bazy otwiera całą konfigurację w chmurze (hasła skrzynek są tam tylko jako szyfrogram dla klucza
+// agenta). Trzymaj go w local/ (poza repozytorium) i nigdy nie kopiuj na Raspberry Pi.
+// Dwa pliki: local/cloud-admin.json (projekt prawdziwy) i local/cloud-admin.test.json (projekt próbny – testy SQL).
+{
+  "supabase": {
+    "url": "https://abcdefghijklmnopqrst.supabase.co",   // Project Settings → Data API (adres projektu)
+    "publishableKey": "sb_publishable_…",                 // Project Settings → API Keys (klucz publikowalny)
+    "databasePassword": "HASLO_BAZY",                     // hasło bazy ustawione przy zakładaniu projektu
+    // Pooler sesji Twojego regionu (Connect → Session pooler → host); domyślnie Central EU (Frankfurt):
+    "databaseHost": "aws-1-eu-central-1.pooler.supabase.com"
+    // Tylko w pliku projektu próbnego (testy kont Auth w etapie 4): "secretKey": "sb_secret_…"
+  }
+}

@@ -42,6 +42,11 @@ konfiguracji (część etapu 5) może wejść zaraz po etapie 2, a chmura i pane
 
 ## Etap 3 – chmura
 
+Stan 2026-12-08: migracja (`supabase/migrations/20261208120000_core.sql`), `cloud migrate|status|owner|agent-code|import`,
+`enroll`, `run` z konfiguracją z chmury (kopia na dysku, `agent_poll` ze stanem, katalog definicji), szyfrowanie haseł
+kluczem agenta i testy jednostkowe gotowe. Czeka na projekt próbny Supabase: zastosowanie migracji i `CloudSqlLiveTests`
+(do tego czasu migracji nie zastosowano nigdzie – można ją jeszcze poprawiać).
+
 - Migracje: schemat `spamkiller`, RLS, funkcje agenta (`enroll`, `agent_poll`, `catalog_put`) i właściciela, wyzwalacz
   wersji konfiguracji; testy SQL na próbnym projekcie.
 - CLI właściciela: `cloud migrate | owner | import` (import kont i reguł z lokalnego pliku, hasła szyfrowane kluczem agenta).

@@ -3,6 +3,17 @@
 Dziennik prób na żywo i decyzji, z datami (najnowsze na górze). Stan obecny opisuje [ARCHITEKTURA.md](ARCHITEKTURA.md),
 plan – [ROADMAP.md](ROADMAP.md).
 
+## 2026-12-08 – etap 3: chmura (kod)
+
+- Rejestracja: jeden aktywny agent (nowa rejestracja odwołuje poprzednich – skrzynek pilnuje jeden agent). Ponowna
+  rejestracja domyślnie **zachowuje** klucz agenta, nowy tylko z `--new-key` (zmiana względem pierwotnego `--keep-key`:
+  zgubienie haseł w chmurze nie powinno być skutkiem domyślnym).
+- Funkcje strony właściciela (poza `owner_info` i `require_owner`) przesunięte do etapu 4 – projektowane razem z panelem.
+- Szyfrowanie haseł: RSA-3072, OAEP z SHA-256 (WebCrypto „RSA-OAEP”/„SHA-256” to ten sam schemat), odcisk = 16 znaków
+  szesnastkowych SHA-256 z SPKI, liczony tak samo w C# i w SQL.
+- Build w Release w trakcie kilkugodzinnego przebiegu agenta z etapu 2 się nie udaje (pliki w `bin/Release` zablokowane) –
+  prace etapu 3 w Debug.
+
 ## 2026-12-08 – etap 2: praca ciągła i raport dzienny
 
 - **IDLE na o2 działa:** `run` z kontem w trybie IDLE przeniósł do Spamu włożoną (APPEND) „reklamę o2” **3 s** po jej

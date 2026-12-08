@@ -10,4 +10,8 @@
     <ProjectReference Include="..\SimpleSpamKiller.Core\SimpleSpamKiller.Core.csproj" />
   </ItemGroup>
 
+  <ItemGroup>
+    <InternalsVisibleTo Include="SimpleSpamKiller.Tests" />
+  </ItemGroup>
+
 </Project>

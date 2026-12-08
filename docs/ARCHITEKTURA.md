@@ -140,21 +140,29 @@ Uwagi ze starego programu (odtworzone z DLL, kodu źródłowego nie było):
 Tabele w prywatnym schemacie `spamkiller`, RLS włączone bez zasad; agent i strona wołają wyłącznie funkcje
 `security definer` z `public` (jak w Glebosaurusie: `execute` odebrane `PUBLIC`, nadane tylko właściwej roli).
 
-- `settings` (jeden wiersz): `config_version`, odstęp sprawdzania konfiguracji, pora raportu, strefa, odbiorcy raportu,
-  okno przeglądu wstecznego, adres Gmail nadawcy i szyfrogram jego hasła aplikacji.
-- `accounts`: adres (= login), dostawca, włączone, odstęp (min), IDLE, folder spamu (opcjonalnie), szyfrogram hasła i
-  odcisk klucza, dla którego go zaszyfrowano.
-- `rule_definitions`: katalog od agenta. `rule_instances`: definicja, parametry (`jsonb`), tryb, nazwa, notatka.
-- `agents`: nazwa, skrót tokenu, klucz publiczny (SPKI) i jego odcisk, ostatni kontakt, wersja, stan (`jsonb`), odwołany.
-  Jeden aktywny agent. `enrollment_codes`: skrót jednorazowego kodu, ważność 24 h. `owners`: konta Auth właściciela.
-- Wyzwalacz: każda zmiana konfiguracji podbija `config_version`.
+Schemat: `supabase/migrations/` (zastosowanej migracji nie wolno zmieniać – suma kontrolna; zmiana = nowa migracja),
+wbudowany w `SimpleSpamKiller.Cloud.Admin`.
 
-Funkcje agenta (rola `anon`, token w parametrze, w bazie tylko skrót tokenu):
+- `settings` (jeden wiersz): `config_version`, odstęp sprawdzania konfiguracji (`poll_minutes`, domyślnie 15), pora raportu,
+  strefa, odbiorcy raportu, okno przeglądu wstecznego, adres Gmail nadawcy i szyfrogram jego hasła aplikacji.
+- `accounts`: adres (unikalny bez względu na wielkość liter), login, dostawca, włączone, odstęp (min), IDLE, folder spamu
+  (opcjonalnie), szyfrogram hasła i odcisk klucza, dla którego go zaszyfrowano.
+- `rule_definitions` + `catalog` (skrót): katalog od agenta. `rule_instances`: identyfikator, definicja, parametry
+  (`jsonb`), tryb, nazwa, notatka, kolejność.
+- `agents`: nazwa, skrót tokenu, klucz publiczny (SPKI) i jego odcisk, ostatni kontakt, wersja programu, znana wersja
+  konfiguracji, stan (`jsonb`), odwołany. **Jeden aktywny agent** – rejestracja odwołuje poprzednich.
+  `enrollment_codes`: skrót jednorazowego kodu z nazwą agenta i ważnością. `owners`: konta Auth właściciela.
+- Wyzwalacze: zmiana kont albo reguł (na instrukcję) i zmiana ustawień podbijają `config_version`.
 
-- `enroll(kod, nazwa, klucz publiczny)` → token;
-- `agent_poll(token, znana wersja, skrót katalogu, stan)` → `{wersja, odstęp, czy wysłać katalog}` i pełna konfiguracja
-  **tylko gdy wersja się zmieniła**;
-- `catalog_put(token, katalog)`.
+Funkcje agenta (rola `anon`, token w parametrze, w bazie tylko skrót tokenu; błąd tokenu = SQLSTATE 28000 → HTTP 403):
+
+- `agent_enroll(kod, klucz publiczny)` → token, nazwa, odcisk klucza zapisanego w chmurze;
+- `agent_poll(token, znana wersja, skrót katalogu, wersja programu, stan)` → `{version, pollMinutes, catalogNeeded}` i pełna
+  konfiguracja (`config`) **tylko gdy wersja się zmieniła**;
+- `agent_catalog_put(token, skrót, definicje, wersja programu)`.
+
+Stan agenta (decyzja 7): wersja, komputer, start, odcisk klucza i dla każdego konta tryb, ostatnie sprawdzenie i sukces,
+błąd, liczniki dnia (przeniesione, próbne, oznaczone, błędy) – bez nadawców i tematów.
 
 **Dlaczego to „ekstra lekkie”:** jedno wywołanie HTTPS co 15 min (96 dziennie), zapytanie ok. 300 B, odpowiedź bez zmian
 ok. 50 B, w bazie odczyt jednego wiersza po indeksie i aktualizacja wiersza agenta. Stan jedzie tym samym wywołaniem – bez
@@ -162,24 +170,32 @@ osobnych zapytań. Przy okazji wywołania utrzymują darmowy projekt w ruchu (Su
 Koszt: zmiana z panelu dociera do agenta najpóźniej po 15 min (panel podaje przybliżoną godzinę).
 
 Funkcje strony (rola `authenticated`, każda zaczyna od `require_owner()`: konto w `owners` i token `aal2`, czyli
-zalogowanie z TOTP): `owner_info` (wersja schematu), `owner_state`, `owner_config` (bez sekretów – hasło tylko jako
-„ustawione dla klucza …, data”), zapis kont, reguł i ustawień (z `config_version` – kontrola współbieżności, walidacja w
-bazie), `owner_agent_code` (kod rejestracji), `owner_agent_revoke`.
+zalogowanie z TOTP): na razie `owner_info` (wersja schematu); w etapie 4 `owner_state`, `owner_config` (bez sekretów –
+hasło tylko jako „ustawione dla klucza …, data”), zapis kont, reguł i ustawień (z `config_version` – kontrola
+współbieżności, walidacja w bazie), `owner_agent_code` (kod rejestracji), `owner_agent_revoke`.
 
-Administracja z komputera właściciela (Npgsql przez pooler sesji, `VerifyFull`, hasło bazy tylko w `local/`):
-`simplespamkiller cloud migrate | owner | import`. `import` wczytuje konta i reguły z lokalnego pliku (hasła szyfruje kluczem
-publicznym agenta) – przydaje się przed powstaniem panelu i do przeniesienia reguł ze starego programu.
+Administracja z komputera właściciela (Npgsql przez pooler sesji, `VerifyFull` z wbudowanym certyfikatem głównym Supabase,
+hasło bazy tylko w `local/cloud-admin*.json`): `simplespamkiller cloud migrate | status | owner | agent-code | import`;
+zmieniające chmurę bez `--confirm` pokazują tylko plan. `import` zastępuje konfigurację w chmurze zawartością lokalnego
+pliku (konta po adresie, reguły po identyfikatorze; czego nie ma w pliku – usuwa), a hasła szyfruje kluczem publicznym
+aktywnego agenta – przydaje się przed powstaniem panelu i do przeniesienia reguł ze starego programu.
+
+Na agencie plik agenta (`examples/agent.json`: adres projektu i klucz publikowalny) i obok niego token, klucz prywatny i
+kopia ostatniej konfiguracji (`simplespamkiller-cloud-config.json`, hasła nadal jako szyfrogram) – pliki 600. `run` z
+plikiem agenta bierze konfigurację z chmury (`CloudConfigSource`), z lokalnym plikiem kont i reguł – z pliku.
 
 ## Hasła (szyfrowanie kluczem agenta)
 
-- `enroll` na Pi tworzy parę kluczy RSA-3072; klucz prywatny zostaje w `data/` (plik 600), publiczny (SPKI) idzie do chmury.
+- `enroll` na Pi tworzy parę kluczy RSA-3072 (zapis klucza przed rejestracją); klucz prywatny zostaje obok pliku agenta
+  (PEM PKCS#8, plik 600), publiczny (SPKI) idzie do chmury.
 - Panel szyfruje hasło w przeglądarce (WebCrypto, RSA-OAEP z SHA-256) i zapisuje szyfrogram z odciskiem klucza. Hasła nie
   da się z panelu odczytać – tylko ustawić na nowo.
 - Agent odszyfrowuje hasło w pamięci przy łączeniu się ze skrzynką. To samo dotyczy hasła aplikacji Gmail do raportu
   (najlepiej osobnego, tylko dla SimpleSpamKillera – da się je odwołać niezależnie od innych programów).
 - Chmura zna adresy kont, reguły i stan, ale nie hasła. Wyciek bazy albo hasła do Supabase nie otwiera skrzynek.
 - Nowy Pi (nowy klucz) → panel oznacza hasła zaszyfrowane dla innego klucza jako „do wpisania”, a agent zgłasza w stanie
-  „brak hasła dla mojego klucza”. Ponowna rejestracja tego samego Pi może zachować klucz (`enroll --keep-key`).
+  „brak hasła dla mojego klucza”. Ponowna rejestracja tego samego Pi **zachowuje** istniejący klucz (hasła dalej działają);
+  nowy – tylko jawnie, `enroll --new-key`.
 
 ## Panel WWW
 

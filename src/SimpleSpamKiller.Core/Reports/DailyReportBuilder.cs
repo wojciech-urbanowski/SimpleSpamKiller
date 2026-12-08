@@ -23,7 +23,13 @@ public sealed record ReportData(
     IReadOnlyList<RuleProblem> RuleProblems,
     int ActiveRules,
     int TestRules,
-    AgentInfo Agent);
+    AgentInfo Agent,
+    IReadOnlyList<string>? ConfigProblems = null,
+    string? ConfigStatus = null)
+{
+    /// <summary>Pominięte reguły i problemy konfiguracji (np. hasło zaszyfrowane dla innego klucza agenta) razem.</summary>
+    public IReadOnlyList<string> AllConfigProblems => [.. RuleProblems.Select(p => p.Message), .. ConfigProblems ?? []];
+}
 
 /// <summary>
 /// Raport dzienny: HTML pod wąski ekran telefonu (jedna kolumna do 480 px, kwadratowe karty w pastelowych kolorach, jak w
@@ -53,7 +59,7 @@ public static class DailyReportBuilder
         var moved = accounts.Sum(a => a.Moved.Count);
         var test = accounts.Sum(a => a.Test.Count);
         var marked = accounts.Sum(a => a.Marked);
-        var problems = accounts.Sum(a => a.Errors.Count + (a.Status is { IsHealthy: false } ? 1 : 0)) + data.RuleProblems.Count;
+        var problems = accounts.Sum(a => a.Errors.Count + (a.Status is { IsHealthy: false } ? 1 : 0)) + data.AllConfigProblems.Count;
 
         var subject = new StringBuilder();
         if (data.Agent.DryRun)
@@ -122,18 +128,19 @@ public static class DailyReportBuilder
         foreach (var account in accounts)
             AccountCard(html, data, account);
 
-        if (data.RuleProblems.Count > 0)
+        if (data.AllConfigProblems.Count > 0)
         {
             Card(html, ProblemColor);
-            html.Append("<b>Pominięte reguły</b>");
-            foreach (var problem in data.RuleProblems)
-                Line(html, problem.Message);
+            html.Append("<b>Problemy konfiguracji</b>");
+            foreach (var problem in data.AllConfigProblems)
+                Line(html, problem);
             html.Append("</div>");
         }
 
+        var source = data.ConfigStatus is null ? "" : $" Konfiguracja: {data.ConfigStatus}.";
         html.Append("<p style=\"color:#888;font-size:12px;margin:16px 0 4px;\">")
             .Append(E($"SimpleSpamKiller {data.Agent.Version} na {data.Agent.Host}, pracuje od {Time(data, data.Agent.StartedAt, withDate: true)}. " +
-                $"Reguły: aktywne {data.ActiveRules}, próbne {data.TestRules}."))
+                $"Reguły: aktywne {data.ActiveRules}, próbne {data.TestRules}.{source}"))
             .Append("</p></div></body></html>");
         return html.ToString();
     }
@@ -223,9 +230,11 @@ public static class DailyReportBuilder
                 text.AppendLine(CultureInfo.InvariantCulture, $"  BŁĄD  {ErrorText(data, error)}");
         }
 
-        foreach (var problem in data.RuleProblems)
-            text.AppendLine(CultureInfo.InvariantCulture, $"Pominięta reguła: {problem.Message}");
+        foreach (var problem in data.AllConfigProblems)
+            text.AppendLine(CultureInfo.InvariantCulture, $"Problem konfiguracji: {problem}");
         text.AppendLine().AppendLine(CultureInfo.InvariantCulture, $"SimpleSpamKiller {data.Agent.Version} na {data.Agent.Host}");
+        if (data.ConfigStatus is not null)
+            text.AppendLine(CultureInfo.InvariantCulture, $"Konfiguracja: {data.ConfigStatus}");
         return text.ToString();
     }
 

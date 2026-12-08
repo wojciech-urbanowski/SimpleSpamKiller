@@ -1,0 +1,14 @@
+// Wzór pliku agenta (Raspberry Pi): tylko dostęp do chmury – konta, reguły, raport i hasła są w chmurze (panel albo
+// `simplespamkiller cloud import` na komputerze właściciela). Kolejność: enroll --config <ten plik>, potem run.
+{
+  "cloud": {
+    // Adres projektu Supabase i jego klucz publikowalny (sb_publishable_…) – nie są sekretem.
+    // Nigdy nie wpisuj tu klucza tajnego (sb_secret_…) ani hasła bazy.
+    "url": "https://abcdefghijklmnopqrst.supabase.co",
+    "publishableKey": "sb_publishable_…"
+    // Opcjonalnie (domyślnie obok tego pliku; token i klucz to sekrety – pliki 600):
+    // , "tokenFile": "simplespamkiller.token"
+    // , "keyFile": "simplespamkiller-key.pem"
+    // , "configCacheFile": "simplespamkiller-cloud-config.json"
+  }
+}

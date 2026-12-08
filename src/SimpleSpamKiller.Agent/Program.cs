@@ -3,7 +3,7 @@ using System.Text;
 using SimpleSpamKiller.Agent;
 using SimpleSpamKiller.Core;
 
-// Polecenia enroll i cloud … dochodzą w kolejnych etapach – docs/ROADMAP.md.
+// Panel WWW i instalacja na Pi – kolejne etapy (docs/ROADMAP.md).
 // Polskie znaki także w konsoli Windows (na Linuksie UTF-8 i tak jest domyślne).
 Console.OutputEncoding = Encoding.UTF8;
 using var cancellation = new CancellationTokenSource();
@@ -29,6 +29,8 @@ try
         ["check", .. var rest] => await CheckCommand.RunAsync(rest, cancellation.Token),
         ["run", .. var rest] => await RunCommand.RunAsync(rest, cancellation.Token),
         ["mail-preview", .. var rest] => await MailPreviewCommand.RunAsync(rest, cancellation.Token),
+        ["enroll", .. var rest] => await EnrollCommand.RunAsync(rest, cancellation.Token),
+        ["cloud", .. var rest] => await CloudCommand.RunAsync(rest, cancellation.Token),
         _ => Unknown(args[0]),
     };
 }
@@ -47,6 +49,11 @@ static int PrintHelp()
     Console.WriteLine(RunCommand.Usage);
     Console.WriteLine(CheckCommand.Usage);
     Console.WriteLine(MailPreviewCommand.Usage);
+    Console.WriteLine(EnrollCommand.Usage);
+    Console.WriteLine();
+    Console.WriteLine("Właściciel (komputer z plikiem administratora – nigdy na Raspberry Pi):");
+    Console.WriteLine(CloudCommand.Usage);
+    Console.WriteLine();
     Console.WriteLine("  --version   wersja programu");
     Console.WriteLine("  --help      ta pomoc");
     Console.WriteLine();
