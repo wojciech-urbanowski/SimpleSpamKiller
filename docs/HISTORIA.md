@@ -3,6 +3,15 @@
 Dziennik prób na żywo i decyzji, z datami (najnowsze na górze). Stan obecny opisuje [ARCHITEKTURA.md](ARCHITEKTURA.md),
 plan – [ROADMAP.md](ROADMAP.md).
 
+## 2026-12-10 – wydanie v0.1.0
+
+- Na prośbę użytkownika: wersja 0.1.0 i tag `v0.1.0`. Workflow wydania przeszedł (testy, paczka linux-arm64, próba instalacji
+  i `--version` na `ubuntu-24.04-arm`); w wydaniu: `SimpleSpamKiller-0.1.0-linux-arm64.tar.gz`, `install-linux.sh`,
+  `SHA256SUMS` – pobrane spod `releases/latest/download/…` (jak zrobi to Pi), sumy zgodne.
+- CI z próbą instalacji z systemd na arm64 przeszło za trzecim razem: sprawdzenie przekazywania argumentów przez polecenie
+  `simplespamkiller` zakładało `--version` z dodatkowymi argumentami (Glebosaurus je przyjmuje, ten program nie) – teraz
+  nieznane polecenie wraca w komunikacie programu; potem `shellcheck` SC2024 (przekierowanie przy `sudo`).
+
 ## 2026-12-10 – etap 5: instalacja na Pi (kod)
 
 - **Decyzje użytkownika:** agent na tym samym Raspberry Pi co Glebosaurus (64-bit, .NET 11 w `/opt/dotnet`); reguły
