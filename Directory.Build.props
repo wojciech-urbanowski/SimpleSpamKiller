@@ -6,7 +6,7 @@
     <TreatWarningsAsErrors>true</TreatWarningsAsErrors>
     <Deterministic>true</Deterministic>
     <!-- Jedno źródło wersji dla wszystkich projektów (AppInfo.Version); podbijana tylko przy wydaniu. -->
-    <Version>0.0.1</Version>
+    <Version>0.1.0</Version>
     <!-- Licencja: AGPL-3.0-or-later (LICENSE); widać ją we właściwościach plików .dll. -->
     <Authors>Wojciech Urbanowski</Authors>
     <Company>Wojciech Urbanowski</Company>
