@@ -70,8 +70,9 @@ Gotowe, gdy: konto i regułę dodane w panelu agent stosuje najpóźniej po 15 m
 
 Stan 2026-12-10: `install-linux.sh` (usługa, timer samoaktualizacji o 03:45, powrót do poprzedniej wersji),
 `package-linux.ps1`, próba instalacji (lokalnie bez systemd, w CI pełna na arm64), workflow wydania, `cloud import
---rules-only`, instrukcja [INSTALACJA.md](INSTALACJA.md), wydanie v0.1.0 (2026-12-10) – gotowe. Dalej: prawdziwy projekt
-Supabase, instalacja na Pi (użytkownik), równoległa praca.
+--rules-only`, instrukcja [INSTALACJA.md](INSTALACJA.md), wydanie v0.1.0 (2026-12-10) – gotowe. Wdrożone 2026-12-10:
+prawdziwy projekt Supabase, agent `rasp3` na Pi, reguły starego programu jako próbne. Dalej: konta i nadawca w panelu,
+kilka dni równolegle ze starym programem, reguły aktywne, wyłączenie starego programu i zmiana haseł.
 
 - `package-linux.ps1`, `install-linux.sh`, jednostki systemd, samoaktualizacja (z Glebosaurusa); próba instalacji w CI.
 - Wydanie v0.1.0 (tag – na prośbę użytkownika); instalację na Pi wykonuje użytkownik.

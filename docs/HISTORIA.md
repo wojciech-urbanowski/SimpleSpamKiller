@@ -3,6 +3,16 @@
 Dziennik prób na żywo i decyzji, z datami (najnowsze na górze). Stan obecny opisuje [ARCHITEKTURA.md](ARCHITEKTURA.md),
 plan – [ROADMAP.md](ROADMAP.md).
 
+## 2026-12-10 – wdrożenie: prawdziwy projekt i agent na Pi
+
+- Prawdziwy projekt Supabase (to samo konto co próbny): pierwsze połączenie odrzucone przez pooler („tenant/user … not
+  found”) – nowy projekt trafił do innego klastra poolera niż próbny; poprawny host z Connect → Session pooler. Migracje
+  zastosowane (3), właściciel nadany po dodaniu TOTP na stronie.
+- Usługa na Raspberry Pi z Glebosaurusem: `install-linux.sh` z wydania v0.1.0, `enroll` kodem z panelu – agent `rasp3`
+  w kontakcie, katalog reguł wysłany, konfiguracja pobrana.
+- `cloud import --rules-only` z `local/old-rules.json`: 6 reguł starego programu jako próbne (wersja konfiguracji 3).
+  Dalej: konta i nadawca Gmail w panelu, kilka dni równolegle ze starym programem.
+
 ## 2026-12-10 – wydanie v0.1.0
 
 - Na prośbę użytkownika: wersja 0.1.0 i tag `v0.1.0`. Workflow wydania przeszedł (testy, paczka linux-arm64, próba instalacji
