@@ -106,7 +106,9 @@ if [ "$with_systemd" = 1 ]; then
     step "8. Aktualizacja usługi do $v2 (ustawienia z install.conf)"
     sudo bash /opt/simplespamkiller/install-linux.sh --package "$new_package"
     [ "$(sudo simplespamkiller --version | tr -d '\r')" = "$v2" ] || fail 'aktualizacja usługi nie podmieniła programu'
-    [ "$(sudo simplespamkiller --version --config nieistotne | tr -d '\r')" = "$v2" ] || fail 'polecenie simplespamkiller nie przekazuje argumentów'
+    # Argumenty przechodzą przez polecenie simplespamkiller: nieznane polecenie wraca w komunikacie programu.
+    sudo simplespamkiller polecenie-proby > "$work/out.txt" 2>&1 || true
+    grep -q 'Nieznane polecenie: polecenie-proby' "$work/out.txt" || fail 'polecenie simplespamkiller nie przekazuje argumentów'
     if systemctl is-enabled --quiet simplespamkiller-update.timer; then fail 'install.conf nie zapamiętał --auto-updates off'; fi
 
     step "9. Odinstalowanie usługi z danymi"
