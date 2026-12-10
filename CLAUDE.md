@@ -24,6 +24,8 @@ dotnet run --project src/SimpleSpamKiller.Agent -- cloud web-link --admin local/
 dotnet run tools/web-preview.cs -- seed      # dane pokazowe na PRÓBNYM projekcie (czyści go), potem:
 dotnet run tools/web-preview.cs -- serve     # panel z udawanym logowaniem na prawdziwych funkcjach SQL (.claude/launch.json: panel-podglad)
 dotnet run tools/web-preview.cs -- reset     # czyści dane i właściciela pokazowego (prawdziwi właściciele zostają)
+./deploy/package-linux.ps1 -Version 0.0.1 -Runtime linux-x64 -OutputDir <katalog>   # paczka do prób (wydania: linux-arm64)
+bash deploy/test-install-linux.sh /c/…/stara /c/…/nowa   # próba install-linux.sh bez systemd (Git Bash: ścieżki /c/…, nie C:/)
 ```
 
 Próby na żywo wkładają wiadomości do Odebranych konta testowego (IMAP APPEND), nic nie wysyłają i sprzątają po sobie;
@@ -55,6 +57,10 @@ użytkownika.
   `REQUIRED_MIGRATION` – podbij przy nowej funkcji `owner_*`), `supabase.js`, `model.js` (zapis z wersją), `crypto.js`
   (szyfrowanie haseł kluczem agenta), strony `status|accounts|rules|settings.js`. Dane tylko jako tekst (bez
   `innerHTML`), CSP bez skryptów inline – pilnuje `WebPanelTests`. `tools/web-preview.cs` – podgląd na próbnym projekcie.
+- `deploy/` – instalacja na Pi (wzorzec: Glebosaurus): `install-linux.sh` (usługa systemd, timer samoaktualizacji o 03:45,
+  powrót po nieudanej aktualizacji; końce linii LF), `package-linux.ps1` (paczka zależna od frameworka + SHA256SUMS),
+  `test-install-linux.sh` (próba w CI na arm64 z systemd). Wydanie: tag `v*` → `.github/workflows/release.yml`.
+  Instrukcja dla użytkownika: `docs/INSTALACJA.md`.
 - `tests/SimpleSpamKiller.Tests` – testy na atrapach (`Fakes.cs`: skrzynka, wiadomość, zegar), próby na żywo
   `ImapLiveTests`; pliki repozytorium przez `RepoFiles.Find`.
 - `examples/` – wzory: `dev-config.json` (plik dla `check`), `test-account.json` (konto do prób na żywo).

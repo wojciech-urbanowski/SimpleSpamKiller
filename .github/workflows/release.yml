@@ -1,0 +1,107 @@
+# Wydanie: tag v<wersja> (ta sama co w Directory.Build.props) → testy, paczka Linux arm64 (Raspberry Pi), próba instalacji
+# skryptem na prawdziwym arm64 i wydanie na GitHubie z plikami SimpleSpamKiller-<wersja>-linux-arm64.tar.gz,
+# install-linux.sh i SHA256SUMS. Usługi zainstalowane skryptem znajdą je same (timer przy starcie i codziennie o 03:45).
+# Tag zakłada się tylko na prośbę użytkownika (CLAUDE.md).
+name: Wydanie
+
+on:
+  push:
+    tags: ['v*']
+
+permissions:
+  contents: write
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    outputs:
+      version: ${{ steps.version.outputs.version }}
+    steps:
+      - uses: actions/checkout@v7
+
+      - uses: actions/setup-dotnet@v6
+        with:
+          dotnet-version: 11.0.x
+
+      - name: Tag zgodny z wersją w Directory.Build.props
+        id: version
+        shell: pwsh
+        run: |
+          $version = ([xml](Get-Content Directory.Build.props -Raw)).Project.PropertyGroup.Version | Where-Object { $_ } | Select-Object -First 1
+          if ("v$version" -ne $env:GITHUB_REF_NAME) { throw "Tag $env:GITHUB_REF_NAME nie zgadza się z wersją $version w Directory.Build.props." }
+          "version=$version" >> $env:GITHUB_OUTPUT
+
+      - name: Testy
+        run: dotnet test --solution SimpleSpamKiller.slnx -c Release
+
+      - name: Paczka Linux arm64
+        shell: pwsh
+        run: ./deploy/package-linux.ps1 -OutputDir out
+
+      - uses: actions/upload-artifact@v7
+        with:
+          name: release
+          path: |
+            out/*.tar.gz
+            out/install-linux.sh
+            out/SHA256SUMS
+          if-no-files-found: error
+          retention-days: 7
+
+  # Paczka na prawdziwym arm64 (jak Raspberry Pi OS 64-bit): skróty, instalacja skryptem z wydania, wersja, odinstalowanie.
+  linux:
+    needs: build
+    runs-on: ubuntu-24.04-arm
+    steps:
+      - uses: actions/download-artifact@v8
+        with:
+          name: release
+          path: out
+
+      - name: .NET Runtime 11 w /opt/dotnet (jak w docs/INSTALACJA.md)
+        run: |
+          curl -fsSLO https://dot.net/v1/dotnet-install.sh
+          sudo bash dotnet-install.sh --channel 11.0 --runtime dotnet --install-dir /opt/dotnet
+          sudo ln -sf /opt/dotnet/dotnet /usr/local/bin/dotnet
+
+      - name: Próba instalacji z paczki (bez systemd)
+        env:
+          VERSION: ${{ needs.build.outputs.version }}
+        run: |
+          (cd out && sha256sum -c --ignore-missing SHA256SUMS)
+          dir="$RUNNER_TEMP/simplespamkiller"
+          bash out/install-linux.sh --no-systemd --prefix "$dir" --package "out/SimpleSpamKiller-$VERSION-linux-arm64.tar.gz"
+          reported="$(dotnet "$dir/app/simplespamkiller.dll" --version)"
+          [ "$reported" = "$VERSION" ] || { echo "simplespamkiller --version: $reported"; exit 1; }
+          bash "$dir/install-linux.sh" --no-systemd --prefix "$dir" --uninstall --remove-data
+          [ ! -e "$dir" ] || { echo "Odinstalowanie zostawiło $dir."; exit 1; }
+
+  publish:
+    needs: [build, linux]
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/download-artifact@v8
+        with:
+          name: release
+          path: out
+
+      - name: Wydanie na GitHubie
+        shell: pwsh
+        env:
+          GH_TOKEN: ${{ github.token }}
+          GH_REPO: ${{ github.repository }}
+        run: |
+          $version = '${{ needs.build.outputs.version }}'
+          $notes = @"
+          SimpleSpamKiller $version – agent przenoszący spam ze skrzynek o2 według reguł z panelu WWW.
+
+          **Raspberry Pi / Linux arm64** (64-bit; wymaga .NET Runtime 11): usługa systemd z samoaktualizacją –
+          ``````bash
+          curl -fsSLO https://github.com/${{ github.repository }}/releases/latest/download/install-linux.sh
+          sudo bash install-linux.sh
+          ``````
+          Szczegóły (runtime .NET, plik agenta, rejestracja, aktualizacje, odinstalowanie): docs/INSTALACJA.md.
+          Panel: https://wojciech-urbanowski.github.io/SimpleSpamKiller/ (odnośnik z adresem projektu: simplespamkiller cloud web-link).
+          "@
+          $files = @("out/SimpleSpamKiller-$version-linux-arm64.tar.gz", 'out/install-linux.sh', 'out/SHA256SUMS')
+          gh release create $env:GITHUB_REF_NAME @files --title "SimpleSpamKiller $version" --notes $notes --verify-tag

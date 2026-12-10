@@ -68,6 +68,11 @@ Gotowe, gdy: konto i regułę dodane w panelu agent stosuje najpóźniej po 15 m
 
 ## Etap 5 – Raspberry Pi i przejście ze starego programu
 
+Stan 2026-12-10: `install-linux.sh` (usługa, timer samoaktualizacji o 03:45, powrót do poprzedniej wersji),
+`package-linux.ps1`, próba instalacji (lokalnie bez systemd, w CI pełna na arm64), workflow wydania, `cloud import
+--rules-only`, instrukcja [INSTALACJA.md](INSTALACJA.md) – gotowe. Dalej: prawdziwy projekt Supabase, wydanie v0.1.0,
+instalacja na Pi (użytkownik), równoległa praca.
+
 - `package-linux.ps1`, `install-linux.sh`, jednostki systemd, samoaktualizacja (z Glebosaurusa); próba instalacji w CI.
 - Wydanie v0.1.0 (tag – na prośbę użytkownika); instalację na Pi wykonuje użytkownik.
 - Reguły starego programu jako instancje w trybie **próbnym** (lista wyciągnięta z jego DLL), kilka dni równolegle ze

@@ -270,6 +270,61 @@ public class CloudSqlLiveTests
         await ResetAsync(dataSource);
     }
 
+    /// <summary>
+    /// Import samych reguł (reguły starego programu – etap 5): nowe jako próbne, istniejące z nowymi parametrami, ale w swoim
+    /// trybie; reguły spoza pliku i konta zostają; jedna wersja konfiguracji na import.
+    /// </summary>
+    [Fact]
+    public async Task RulesOnlyImportAddsAsTestKeepsModesAndAccounts()
+    {
+        var admin = RequireTestProject();
+        await using var dataSource = admin.CreateDataSource("simplespamkiller-tests");
+        await PrepareAsync(dataSource);
+        await using (var account = dataSource.CreateCommand("""
+            insert into spamkiller.accounts (address) values ('a@o2.example');
+            insert into spamkiller.rule_instances (id, definition_id, name, mode, parameters)
+            values ('wlasna', 'subject-contains', 'Własna z panelu', 'active', '{"text": "x"}');
+            """))
+        {
+            await account.ExecuteNonQueryAsync(Token);
+        }
+
+        var first = await CloudAdmin.ImportRulesAsync(dataSource,
+            [Rule.Instance("sender-name-ends-with", new { address = "o2@o2.pl", text = " /o2" }, RuleMode.Active, id: "o2-ads"),
+             Rule.Instance("sender-domain-in", new { domains = new[] { "spam.example" } }, id: "blacklist-domains")], Token);
+        Assert.Equal((2, 0), (first.Added, first.Updated));
+        Assert.Equal(["test", "test"], await ModesAsync("o2-ads", "blacklist-domains"));   // tryb z pliku się nie liczy
+
+        await using (var activate = dataSource.CreateCommand("update spamkiller.rule_instances set mode = 'active' where id = 'o2-ads'"))
+            await activate.ExecuteNonQueryAsync(Token);
+        var again = await CloudAdmin.ImportRulesAsync(dataSource,
+            [Rule.Instance("sender-name-ends-with", new { address = "o2@o2.pl", text = " /o2.pl" }, id: "o2-ads"),
+             Rule.Instance("mark-old-read", new { days = 7 }, RuleMode.Active, id: "old-unread")], Token);
+        Assert.Equal((1, 1), (again.Added, again.Updated));
+        Assert.Equal(first.ConfigVersion + 2, again.ConfigVersion);   // +1 za aktywację, +1 za import
+        Assert.Equal(["active", "test", "active", "test"], await ModesAsync("o2-ads", "blacklist-domains", "wlasna", "old-unread"));
+
+        var state = await CloudAdmin.StateAsync(dataSource, Token);
+        Assert.Equal((1, 4), (state.Accounts, state.Rules));
+        await using (var text = dataSource.CreateCommand("select parameters->>'text' from spamkiller.rule_instances where id = 'o2-ads'"))
+            Assert.Equal(" /o2.pl", (string?)await text.ExecuteScalarAsync(Token));
+
+        await ResetAsync(dataSource);
+
+        async Task<string[]> ModesAsync(params string[] ids)
+        {
+            var modes = new List<string>();
+            foreach (var id in ids)
+            {
+                await using var command = dataSource.CreateCommand("select mode from spamkiller.rule_instances where id = @id");
+                command.Parameters.AddWithValue("id", id);
+                modes.Add((string)(await command.ExecuteScalarAsync(Token))!);
+            }
+
+            return [.. modes];
+        }
+    }
+
     /// <summary>Funkcje public, które może wołać strona (rola authenticated) – dokładnie te.</summary>
     private static readonly string[] OwnerFunctions =
     [

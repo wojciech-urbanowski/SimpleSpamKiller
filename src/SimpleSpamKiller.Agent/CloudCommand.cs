@@ -18,6 +18,8 @@ internal static class CloudCommand
         "                                                         jednorazowy kod rejestracji agenta (enroll)\n" +
         "  cloud import --admin PLIK --config LOKALNY [--confirm] konta, reguły i ustawienia z lokalnego pliku do chmury\n" +
         "              (zastępuje konfigurację w chmurze; hasła szyfrowane kluczem zarejestrowanego agenta)\n" +
+        "  cloud import --admin PLIK --config LOKALNY --rules-only [--confirm]\n" +
+        "              same reguły: nowe jako próbne, istniejące – nazwa i parametry z pliku, tryb bez zmian; konta zostają\n" +
         "  cloud web-link --admin PLIK [--page ADRES]             odnośnik do panelu WWW z adresem projektu (bez sekretów)";
 
     public static async Task<int> RunAsync(string[] args, CancellationToken cancellationToken)
@@ -31,10 +33,13 @@ internal static class CloudCommand
         var action = args[0];
         var options = new Dictionary<string, string>(StringComparer.Ordinal);
         var confirm = false;
+        var rulesOnly = false;
         for (var i = 1; i < args.Length; i++)
         {
             if (args[i] == "--confirm")
                 confirm = true;
+            else if (args[i] == "--rules-only")
+                rulesOnly = true;
             else if (args[i].StartsWith("--", StringComparison.Ordinal) && i + 1 < args.Length)
                 options[args[i][2..]] = args[++i];
             else
@@ -74,6 +79,7 @@ internal static class CloudCommand
                 "status" => await StatusAsync(dataSource, cancellationToken),
                 "owner" => await OwnerAsync(dataSource, options, confirm, cancellationToken),
                 "agent-code" => await AgentCodeAsync(dataSource, options, confirm, cancellationToken),
+                "import" when rulesOnly => await ImportRulesAsync(dataSource, options, confirm, cancellationToken),
                 "import" => await ImportAsync(dataSource, options, confirm, cancellationToken),
                 _ => Unknown(action),
             };
@@ -251,6 +257,55 @@ internal static class CloudCommand
         var result = await CloudAdmin.ImportAsync(dataSource, config, cancellationToken);
         Console.WriteLine($"Zaimportowano: konta {result.Accounts}, reguły {result.Rules}, nadawca {(result.Gmail ? "tak" : "nie")}; " +
             $"wersja konfiguracji {result.ConfigVersion}. Agent pobierze ją przy najbliższym sprawdzeniu.");
+        return 0;
+    }
+
+    /// <summary>Import samych reguł (np. starego programu): nowe jako próbne, istniejące bez zmiany trybu; konta zostają.</summary>
+    private static async Task<int> ImportRulesAsync(NpgsqlDataSource dataSource, Dictionary<string, string> options, bool confirm,
+        CancellationToken cancellationToken)
+    {
+        if (!options.TryGetValue("config", out var configPath))
+        {
+            Console.Error.WriteLine("Brak --config (lokalny plik z sekcją „rules”, wzór: examples/dev-config.json).");
+            return 2;
+        }
+
+        AgentConfig config;
+        try
+        {
+            config = LocalConfigLoader.Load(configPath);
+        }
+        catch (ConfigException e)
+        {
+            Console.Error.WriteLine(e.Message);
+            return 2;
+        }
+
+        var errors = CloudAdmin.ValidateRules(config.Rules);
+        foreach (var error in errors)
+            Console.Error.WriteLine(error);
+        if (errors.Count > 0)
+            return 2;
+
+        var existing = await CloudAdmin.RuleIdsAsync(dataSource, cancellationToken);
+        foreach (var rule in config.Rules)
+        {
+            Console.WriteLine(existing.Contains(rule.Id)
+                ? $"  {rule.Id} „{rule.Name}” – już jest: nazwa i parametry z pliku, tryb bez zmian"
+                : $"  {rule.Id} „{rule.Name}” – nowa, w trybie próbnym");
+        }
+
+        if (config.Accounts.Count > 0)
+            Console.WriteLine($"Konta z pliku ({config.Accounts.Count}) i ustawienia są pomijane – import samych reguł.");
+        if (!confirm)
+        {
+            Console.WriteLine("Plan – bez zmian. Zastosowanie: dodaj --confirm.");
+            return 0;
+        }
+
+        var result = await CloudAdmin.ImportRulesAsync(dataSource, config.Rules, cancellationToken);
+        Console.WriteLine($"Reguły: nowe {result.Added} (próbne), zaktualizowane {result.Updated}; wersja konfiguracji {result.ConfigVersion}. " +
+            "Tryb przełączysz w panelu (Reguły).");
         return 0;
     }
 

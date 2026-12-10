@@ -194,7 +194,9 @@ Administracja z komputera właściciela (Npgsql przez pooler sesji, `VerifyFull`
 hasło bazy tylko w `local/cloud-admin*.json`): `simplespamkiller cloud migrate | status | owner | agent-code | import`;
 zmieniające chmurę bez `--confirm` pokazują tylko plan. `import` zastępuje konfigurację w chmurze zawartością lokalnego
 pliku (konta po adresie, reguły po identyfikatorze; czego nie ma w pliku – usuwa), a hasła szyfruje kluczem publicznym
-aktywnego agenta – przydaje się przed powstaniem panelu i do przeniesienia reguł ze starego programu.
+aktywnego agenta – przydaje się przed powstaniem panelu. `import --rules-only` przenosi same reguły (np. starego programu):
+nowe dochodzą jako próbne, istniejące o tym samym identyfikatorze dostają nazwę i parametry z pliku, ale tryb zostaje;
+konta i ustawienia – bez zmian.
 
 Na agencie plik agenta (`examples/agent.json`: adres projektu i klucz publikowalny) i obok niego token, klucz prywatny i
 kopia ostatniej konfiguracji (`simplespamkiller-cloud-config.json`, hasła nadal jako szyfrogram) – pliki 600. `run` z
@@ -249,7 +251,7 @@ src/SimpleSpamKiller.Agent        CLI: run, check [--dry-run], enroll, stop, mai
 web/                              panel (GitHub Pages)
 tools/web-preview.cs              podgląd panelu na próbnym projekcie (dotnet run plik.cs)
 supabase/migrations/              schemat i funkcje SQL
-deploy/                           package-linux.ps1, install-linux.sh (z Glebosaurusa), jednostki systemd
+deploy/                           package-linux.ps1, install-linux.sh (z jednostkami systemd), test-install-linux.sh
 tests/                            Core na atrapach; integracyjne IMAP i SQL – na żądanie
 examples/                         wzory: plik agenta, plik administratora, plik konta testowego
 local/                            poza repozytorium: pliki administratora, dane konta testowego, robocze bazy
@@ -273,12 +275,25 @@ miejscu (`Directory.Build.props`); każda zmiana zachowania z testem.
 
 ## Raspberry Pi
 
-Jak Glebosaurus (jego zasada 7): `deploy/install-linux.sh` (sudo) instaluje i aktualizuje; układ
-`/opt/simplespamkiller/{app,app.old,data,updates}`; użytkownik systemowy `simplespamkiller`; `simplespamkiller.service`
-(`Restart=on-failure`, `NoNewPrivileges`, `ProtectSystem=full`, `ProtectHome`, `PrivateTmp`; SIGTERM = czyste zatrzymanie po
-bieżącej operacji IMAP); `simplespamkiller-update.timer` – samoaktualizacja z wydań GitHuba sprawdzanych `SHA256SUMS`;
-paczka zależna od frameworka (linux-arm64, wystarczy `Microsoft.NETCore.App` 11 – bez ASP.NET); jedna instancja przez
-blokadę pliku. Prawdziwą usługę instaluje i aktualizuje użytkownik.
+Jak Glebosaurus (jego zasada 7; decyzje użytkownika z 2026-12-10: ten sam Pi co Glebosaurus, samoaktualizacja jak tam),
+instrukcja: [INSTALACJA.md](INSTALACJA.md).
+
+- `deploy/install-linux.sh` (sudo) instaluje, aktualizuje i odinstalowuje; układ `/opt/simplespamkiller/{app,app.old,data,
+  updates}`, `install.conf` (ustawienia instalacji) i kopia skryptu; użytkownik systemowy `simplespamkiller` (bez logowania);
+  `data/` należy do niego (700): `agent.json` (adres projektu i klucz publikowalny), token i klucz prywatny (600), kopia
+  konfiguracji, SQLite, dzienniki. Polecenie `sudo simplespamkiller …` działa jako użytkownik usługi w `data/`.
+- `simplespamkiller.service`: `run --config data/agent.json --data data`, `Restart=on-failure`, `NoNewPrivileges`,
+  `ProtectSystem=full`, `ProtectHome`, `PrivateTmp`; bez `agent.json` nie startuje; SIGTERM = czyste zatrzymanie po bieżącym
+  poleceniu IMAP (`TimeoutStopSec=90`).
+- `simplespamkiller-update.timer`: przy starcie (po 7 min) i codziennie o 03:45 – kwadrans po Glebosaurusie na tym samym
+  Pi; najnowsze wydanie z GitHuba instaluje skrypt z tego wydania, sprawdzony z `SHA256SUMS`; nowa wersja musi działać 45 s
+  bez restartu, inaczej wraca poprzednia, a nieudana wersja czeka dobę.
+- Paczka zależna od frameworka: `deploy/package-linux.ps1` → `SimpleSpamKiller-<wersja>-linux-arm64.tar.gz`, wystarczy
+  `Microsoft.NETCore.App` 11 (ASP.NET Core Runtime Glebosaurusa go zawiera). Wydanie: tag `v<wersja>` →
+  `.github/workflows/release.yml` (testy, paczka, próba instalacji na arm64, wydanie na GitHubie). CI przy każdym pushu
+  sprawdza skrypt (`shellcheck`) i pełną instalację z systemd na `ubuntu-24.04-arm` (`deploy/test-install-linux.sh`:
+  samoaktualizacja z udawanego wydania, zepsute wydanie, powrót, odinstalowanie).
+- Jedna instancja przez blokadę pliku. Prawdziwą usługę instaluje i aktualizuje użytkownik.
 
 ## Ryzyka i niewiadome
 

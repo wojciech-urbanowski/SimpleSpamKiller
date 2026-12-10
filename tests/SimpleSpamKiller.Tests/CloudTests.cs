@@ -437,4 +437,16 @@ public class CloudPiecesTests
         Assert.Contains(errors, e => e.Contains("nieznana definicja", StringComparison.Ordinal));
         Assert.Contains(errors, e => e.Contains("hasło dłuższe", StringComparison.Ordinal));
     }
+
+    [Fact]
+    public void RulesOnlyImportValidationReportsMissingRulesAndProblems()
+    {
+        Assert.Contains("nie ma reguł", Assert.Single(CloudAdmin.ValidateRules([])));
+
+        var errors = CloudAdmin.ValidateRules(
+            [Rule.Instance("subject-contains", new { text = "x" }, id: "Złe ID"), Rule.Instance("no-such", new { text = "x" }, id: "ok")]);
+        Assert.Contains(errors, e => e.Contains("identyfikator", StringComparison.Ordinal));
+        Assert.Contains(errors, e => e.Contains("nieznana definicja", StringComparison.Ordinal));
+        Assert.Empty(CloudAdmin.ValidateRules([Rule.Instance("subject-contains", new { text = "x" }, id: "ok")]));
+    }
 }

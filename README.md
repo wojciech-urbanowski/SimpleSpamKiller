@@ -19,7 +19,7 @@ próbna (tylko odnotowuje w raporcie, co by wycięła) albo wyłączona.
 hasła skrzynek szyfrowane w przeglądarce kluczem agenta). Działają już: praca ciągła agenta (`run`) z konfiguracją z
 lokalnego pliku albo z chmury Supabase (`enroll`, `cloud …`, wzory: [examples/agent.json](examples/agent.json),
 [examples/cloud-admin.json](examples/cloud-admin.json)), pilnowanie kont co N minut albo przez IMAP IDLE, raport dzienny
-przez Gmail. Następny etap: instalacja na Raspberry Pi.
+przez Gmail. W toku etap 5 – usługa na Raspberry Pi z samoaktualizacją: [docs/INSTALACJA.md](docs/INSTALACJA.md).
 
 Dokumenty: [docs/ARCHITEKTURA.md](docs/ARCHITEKTURA.md) – jak to jest zbudowane i dlaczego ·
 [docs/ROADMAP.md](docs/ROADMAP.md) – plan etapów · [docs/HISTORIA.md](docs/HISTORIA.md) – dziennik prób i decyzji ·

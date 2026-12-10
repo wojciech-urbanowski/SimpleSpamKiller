@@ -3,6 +3,21 @@
 Dziennik prób na żywo i decyzji, z datami (najnowsze na górze). Stan obecny opisuje [ARCHITEKTURA.md](ARCHITEKTURA.md),
 plan – [ROADMAP.md](ROADMAP.md).
 
+## 2026-12-10 – etap 5: instalacja na Pi (kod)
+
+- **Decyzje użytkownika:** agent na tym samym Raspberry Pi co Glebosaurus (64-bit, .NET 11 w `/opt/dotnet`); reguły
+  starego programu przenosi polecenie importu samych reguł (wszystkie jako próbne); samoaktualizacja jak w Glebosaurusie
+  (sprawdzanie wydań o 03:45 – kwadrans po nim, żeby obie usługi nie restartowały się naraz); prawdziwy projekt Supabase
+  zakładany od razu – Pi rejestruje się od razu w nim.
+- `install-linux.sh`, `package-linux.ps1`, `test-install-linux.sh` przeniesione z Glebosaurusa: wymagany sam .NET Runtime 11
+  (`Microsoft.NETCore.App` – bez ASP.NET), plik agenta `data/agent.json`, usługa bez zależności od Bluetootha. Próba lokalna
+  w Git Bash (paczki linux-x64, bez systemd) przeszła: instalacja, samoaktualizacja z udawanego wydania, zepsute wydanie
+  odłożone o dobę, powrót do starszej wersji, odinstalowanie. Uwaga: `tar` w Git Bash bierze `C:/…` za host zdalny – ścieżki
+  `/c/…`.
+- `cloud import --rules-only`: nowe reguły jako próbne, istniejące – nowa nazwa i parametry, tryb bez zmian; test na
+  projekcie próbnym. Plik `local/old-rules.json`: 6 reguł starego programu (bez „Reklamy o2 (temat)” – dodanej w etapie 1
+  i zbędnej według rozpoznania o2).
+
 ## 2026-12-08 – etap 4: panel na Pages z prawdziwym logowaniem
 
 - GitHub Pages włączone (źródło: GitHub Actions); workflow „Panel WWW” opublikował `web/` po pushu, CI zielone – test

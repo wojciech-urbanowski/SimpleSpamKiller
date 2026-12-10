@@ -25,6 +25,9 @@ public sealed record CloudState(long ConfigVersion, int PollMinutes, int Account
 /// <summary>Wynik importu.</summary>
 public sealed record ImportResult(int Accounts, int Rules, bool Gmail, long ConfigVersion, string KeyFingerprint);
 
+/// <summary>Wynik importu samych reguł: nowe (próbne) i zaktualizowane (tryb bez zmian).</summary>
+public sealed record RulesImportResult(int Added, int Updated, long ConfigVersion);
+
 /// <summary>Operacje właściciela przez połączenie z bazą (hasło bazy) – polecenia <c>simplespamkiller cloud …</c>.</summary>
 public static partial class CloudAdmin
 {
@@ -203,6 +206,72 @@ public static partial class CloudAdmin
 
         await transaction.CommitAsync(cancellationToken).ConfigureAwait(false);
         return new ImportResult(config.Accounts.Count, config.Rules.Count, config.Gmail is not null, version, agent.KeyFingerprint);
+    }
+
+    /// <summary>Sprawdza reguły przed importem samych reguł (definicje i parametry jak w programie, identyfikatory jak w chmurze).</summary>
+    public static IReadOnlyList<string> ValidateRules(IReadOnlyList<RuleInstanceConfig> rules)
+    {
+        var errors = new List<string>();
+        if (rules.Count == 0)
+            errors.Add("Plik nie ma reguł (sekcja „rules”).");
+        errors.AddRange(RuleSet.Compile(rules).Problems.Select(p => p.Message));
+        errors.AddRange(rules.Where(r => !RuleId().IsMatch(r.Id))
+            .Select(r => $"Reguła „{r.Name}”: identyfikator „{r.Id}” – dozwolone małe litery, cyfry, - i _ (do 64 znaków)."));
+        return errors;
+    }
+
+    /// <summary>Identyfikatory reguł, które już są w chmurze (plan importu samych reguł).</summary>
+    public static async Task<IReadOnlySet<string>> RuleIdsAsync(NpgsqlDataSource dataSource, CancellationToken cancellationToken)
+    {
+        await using var command = dataSource.CreateCommand("select id from spamkiller.rule_instances");
+        await using var reader = await command.ExecuteReaderAsync(cancellationToken).ConfigureAwait(false);
+        var ids = new HashSet<string>(StringComparer.Ordinal);
+        while (await reader.ReadAsync(cancellationToken).ConfigureAwait(false))
+            ids.Add(reader.GetString(0));
+        return ids;
+    }
+
+    /// <summary>
+    /// Import samych reguł (np. reguł starego programu – ROADMAP, etap 5): nowe dochodzą w trybie <b>próbnym</b> (jak nowa
+    /// reguła z panelu – decyzja z 2026-12-08), istniejące o tym samym identyfikatorze dostają nazwę, definicję i parametry
+    /// z pliku, ale tryb zostaje (ponowny import nie cofa reguły aktywnej do próbnej). Reguły spoza pliku, konta i ustawienia –
+    /// bez zmian. Jedna transakcja, jedna nowa wersja konfiguracji.
+    /// </summary>
+    public static async Task<RulesImportResult> ImportRulesAsync(NpgsqlDataSource dataSource, IReadOnlyList<RuleInstanceConfig> rules,
+        CancellationToken cancellationToken)
+    {
+        if (ValidateRules(rules) is { Count: > 0 } errors)
+            throw new InvalidOperationException(string.Join(Environment.NewLine, errors));
+
+        await using var connection = await dataSource.OpenConnectionAsync(cancellationToken).ConfigureAwait(false);
+        await using var transaction = await connection.BeginTransactionAsync(cancellationToken).ConfigureAwait(false);
+        int added = 0, updated = 0;
+        foreach (var rule in rules)
+        {
+            await using var upsert = new NpgsqlCommand("""
+                insert into spamkiller.rule_instances (id, definition_id, name, mode, parameters, sort, updated_at)
+                values (@id, @definition, @name, 'test', @parameters,
+                        coalesce((select max(sort) + 1 from spamkiller.rule_instances), 0), now())
+                on conflict (id) do update set definition_id = excluded.definition_id, name = excluded.name,
+                    parameters = excluded.parameters, updated_at = now()
+                returning (xmax = 0)
+                """, connection, transaction);
+            upsert.Parameters.AddWithValue("id", rule.Id);
+            upsert.Parameters.AddWithValue("definition", rule.DefinitionId);
+            upsert.Parameters.AddWithValue("name", rule.Name);
+            upsert.Parameters.Add(new NpgsqlParameter("parameters", NpgsqlDbType.Jsonb) { Value = JsonSerializer.Serialize(rule.Parameters) });
+            if ((bool)(await upsert.ExecuteScalarAsync(cancellationToken).ConfigureAwait(false))!)
+                added++;
+            else
+                updated++;
+        }
+
+        long version;
+        await using (var read = new NpgsqlCommand("select config_version from spamkiller.settings where id = 1", connection, transaction))
+            version = (long)(await read.ExecuteScalarAsync(cancellationToken).ConfigureAwait(false))!;
+
+        await transaction.CommitAsync(cancellationToken).ConfigureAwait(false);
+        return new RulesImportResult(added, updated, version);
     }
 
     [GeneratedRegex("^[a-z0-9][a-z0-9_-]{0,39}$")]
