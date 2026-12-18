@@ -3,6 +3,14 @@
 Dziennik prób na żywo i decyzji, z datami (najnowsze na górze). Stan obecny opisuje [ARCHITEKTURA.md](ARCHITEKTURA.md),
 plan – [ROADMAP.md](ROADMAP.md).
 
+## 2026-12-18 – wydanie v0.1.2
+
+- Na prośbę użytkownika: wersja 0.1.2 i tag `v0.1.2` – dwie zmiany opisane niżej (krótkie zerwania poza raportem, bez
+  pomijania wiadomości po zerwaniu). CI i workflow wydania przeszły (testy, próba instalacji na `ubuntu-24.04-arm`); pliki
+  pobrane spod `releases/latest/download/…`, sumy zgodne. Wymagania bez zmian: .NET Runtime 11.0.0 lub nowszy 11.x.
+- Wersja 0.1.1 nie zdążyła się zainstalować na Pi (samoaktualizacja o 03:45), więc Pi przejdzie z 0.1.0 od razu na 0.1.2,
+  razem z MailKit 5.1.1. Wysyłka raportu z tą wersją MailKit nadal niesprawdzona na żywo.
+
 ## 2026-12-18 – zerwanie przy pobieraniu treści nie pomija wiadomości
 
 - Błąd znaleziony w kodzie przy okazji zerwań na Pi: zerwane połączenie przy pobieraniu treści (reguły treściowe, np. OLX)
