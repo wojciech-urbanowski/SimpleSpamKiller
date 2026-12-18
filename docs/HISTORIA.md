@@ -3,6 +3,15 @@
 Dziennik prób na żywo i decyzji, z datami (najnowsze na górze). Stan obecny opisuje [ARCHITEKTURA.md](ARCHITEKTURA.md),
 plan – [ROADMAP.md](ROADMAP.md).
 
+## 2026-12-18 – wydanie v0.1.1
+
+- Na prośbę użytkownika: wersja 0.1.1 i tag `v0.1.1` – aktualizacja zależności, bez zmian w działaniu. Workflow wydania i CI
+  przeszły (testy, próba instalacji na `ubuntu-24.04-arm`); pliki pobrane spod `releases/latest/download/…`, sumy zgodne.
+- Przed wydaniem próba IDLE z MailKit 5.1.1: `run --dry-run --minutes 3` na koncie testowym (bez sekcji raportu) – agent
+  zauważył pocztę włożoną przez testy na żywo, sprawdził ją i zakończył się czysto. Wysyłka raportu nadal niesprawdzona na
+  żywo z nową wersją.
+- Paczka wymaga .NET Runtime 11.0.0 lub nowszego 11.x, więc działa też przed aktualizacją runtime'u na Pi.
+
 ## 2026-12-18 – przegląd zależności
 
 - Na prośbę użytkownika podbite: MailKit 5.0.0 → 5.1.1 (z MimeKit.Core 5.1.1), Microsoft.Data.Sqlite 11.0.0 → 11.0.1,
