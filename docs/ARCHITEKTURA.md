@@ -108,6 +108,10 @@ Uwagi ze starego programu (odtworzone z DLL, kodu źródłowego nie było):
     bezpieczeństwa – pełne sprawdzenie najpóźniej po nim. Na o2 reakcja w ok. 3 s (HISTORIA.md).
   - **Błędy:** połączenie zamykane, ponowienie po 1, 2, 5, 10, 15, potem co 30 min; odrzucone logowanie – co 60 min (żeby
     serwer nie zablokował konta). Sukces zeruje licznik. Błąd w trakcie IDLE → nowe połączenie przy następnym sprawdzeniu.
+  - **Krótkie przerwy:** zerwanie połączenia naprawione w ciągu 15 min (`BriefOutage`, od pierwszej nieudanej próby) zostaje
+    tylko w dzienniku programu – bez wpisu w SQLite, więc nie ma go w raporcie ani w liczniku błędów w panelu. Dłuższa
+    przerwa jest zapisywana ze wszystkimi próbami; odrzucone logowanie i błędy inne niż zerwanie
+    (`IMailboxConnector.IsConnectionLoss`) – od razu.
 - **Stan konta** w SQLite: `UIDVALIDITY`, ostatni sprawdzony UID i skrót reguł (`RuleSet.Fingerprint`). Zmiana
   `UIDVALIDITY` → przegląd okna wstecznego.
 - **Przegląd wsteczny:** przy pierwszym sprawdzeniu konta i po każdej zmianie reguł (inny skrót: definicja, tryb, parametry)
@@ -129,7 +133,8 @@ Uwagi ze starego programu (odtworzone z DLL, kodu źródłowego nie było):
   (klucz dnia w SQLite). Raport obejmuje okres od końca poprzedniego raportu do chwili wysyłki – bez luk i powtórzeń;
   nieudana wysyłka – ponowienie po 15 min, a odrzucone logowanie do Gmaila – po 2 h albo od razu po zmianie konta lub
   hasła w konfiguracji. Pierwszy raport w historii agenta jest tylko za porę po jego starcie (bez „zaległego” za dzień
-  sprzed instalacji). Błędy jednego konta są grupowane (treść, liczba, od–do), listy do 50 pozycji.
+  sprzed instalacji). Błędy jednego konta są grupowane (treść, liczba, od–do), listy do 50 pozycji. Konto, które nie
+  działa w chwili wysyłki, jest problemem także przy przerwie krótszej niż 15 min (jeszcze nie wiadomo, ile potrwa).
   Wygląd bez wysyłania: `mail-preview --sample` albo z dziennika agenta.
 - **Lokalnie** (`/opt/simplespamkiller/data`, właściciel – użytkownik systemowy usługi, prawa 700): plik agenta (adres
   projektu, klucz publikowalny), token agenta i klucz prywatny (pliki 600), kopia konfiguracji (hasła w niej nadal jako

@@ -36,7 +36,16 @@ public sealed class AccountWorker(
     /// <summary>Jak często wykonywać reguły „oznacz stare jako przeczytane” (oprócz przeglądu okna).</summary>
     public static readonly TimeSpan MarkOldReadInterval = TimeSpan.FromHours(1);
 
+    /// <summary>
+    /// Zerwanie połączenia naprawione w tym czasie zostaje tylko w dzienniku programu: nie ma go w raporcie ani w liczniku
+    /// błędów w panelu (o2 zrywa połączenia po kilkanaście razy dziennie, a ponowne połączenie to naprawia).
+    /// </summary>
+    public static readonly TimeSpan BriefOutage = TimeSpan.FromMinutes(15);
+
     private readonly AccountChecker _checker = new(time);
+
+    /// <summary>Zerwania z trwającej przerwy, o których jeszcze nie wiadomo, czy potrwa dłużej niż <see cref="BriefOutage"/>.</summary>
+    private readonly List<ActionRecord> _heldErrors = [];
     private IMailboxSession? _session;
     private DateTimeOffset? _lastMarkOldRead;
     private int _failures;
@@ -101,7 +110,11 @@ public sealed class AccountWorker(
             if (markOldRead)
                 _lastMarkOldRead = now;
 
-            await store.AddActionsAsync(ToActions(result, now), cancellationToken).ConfigureAwait(false);
+            var actions = ToActions(result, now);
+            if (OutageLength(now) > BriefOutage)
+                actions.InsertRange(0, _heldErrors);
+            await store.AddActionsAsync(actions, cancellationToken).ConfigureAwait(false);
+            _heldErrors.Clear();
             await store.SaveAccountStateAsync(
                 new AccountState(account.Address, result.UidValidity, result.LastUid, rules.Fingerprint, now), cancellationToken).ConfigureAwait(false);
             status.ReportSuccess(account.Address, now);
@@ -120,9 +133,14 @@ public sealed class AccountWorker(
             logger.LogWarning("{Account}: {Message} – ponowienie za {Minutes} min.", account.Address, message, retry.TotalMinutes);
             status.ReportFailure(account.Address, now, message);
             await CloseSessionAsync().ConfigureAwait(false);
+            _heldErrors.Add(new ActionRecord(now, account.Address, ActionKind.Error, Message: message));
+            if (connector.IsConnectionLoss(e) && OutageLength(now) <= BriefOutage)
+                return new CheckOutcome(false, retry);
+
             try
             {
-                await store.AddActionsAsync([new ActionRecord(now, account.Address, ActionKind.Error, Message: message)], cancellationToken).ConfigureAwait(false);
+                await store.AddActionsAsync([.. _heldErrors], cancellationToken).ConfigureAwait(false);
+                _heldErrors.Clear();
             }
             catch (Exception storeError) when (storeError is not OperationCanceledException)
             {
@@ -132,6 +150,10 @@ public sealed class AccountWorker(
             return new CheckOutcome(false, retry);
         }
     }
+
+    /// <summary>Ile trwa obecna przerwa (od pierwszego nieudanego sprawdzenia, także sprzed zmiany konfiguracji).</summary>
+    private TimeSpan OutageLength(DateTimeOffset now) =>
+        status.Get(account.Address)?.FailingSince is { } since ? now - since : TimeSpan.Zero;
 
     private async Task WaitAsync(CheckOutcome outcome, CancellationToken cancellationToken)
     {

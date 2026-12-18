@@ -2,6 +2,7 @@ using Microsoft.Extensions.Logging.Abstractions;
 using SimpleSpamKiller.Core.Agent;
 using SimpleSpamKiller.Core.Config;
 using SimpleSpamKiller.Core.Mailbox;
+using SimpleSpamKiller.Core.Reports;
 using SimpleSpamKiller.Core.Rules;
 
 namespace SimpleSpamKiller.Tests;
@@ -138,6 +139,124 @@ public class AccountWorkerTests
         var next = await worker.CheckOnceAsync(Token);
         Assert.True(next.Success);
         Assert.Equal(2, _connector.Connects);
+    }
+
+    /// <summary>Sprawdzenia w podanych minutach od początku: nieudane (zerwane połączenie), a na końcu jedno udane.</summary>
+    private async Task RunOutageAsync(AccountWorker worker, int[] failedAt, int? recoveredAt)
+    {
+        var start = _time.Now;
+        foreach (var minute in failedAt)
+        {
+            _time.Now = start.AddMinutes(minute);
+            _connector.Failures.Enqueue(new IOException("serwer się rozłączył"));
+            Assert.False((await worker.CheckOnceAsync(Token)).Success);
+        }
+
+        if (recoveredAt is { } success)
+        {
+            _time.Now = start.AddMinutes(success);
+            Assert.True((await worker.CheckOnceAsync(Token)).Success);
+        }
+    }
+
+    [Theory]
+    [InlineData(new[] { 0 }, 1)]
+    [InlineData(new[] { 0, 1, 3 }, 8)]
+    [InlineData(new[] { 0, 1, 3, 8 }, 15)]
+    public async Task BriefConnectionLossStaysOutOfReport(int[] failedAt, int recoveredAt)
+    {
+        await RunOutageAsync(Worker(O2Rules()), failedAt, recoveredAt);
+
+        Assert.Empty(_store.Actions);
+        var report = DailyReportBuilder.Build(ReportSamples.Create(_time.Now, TimeZoneInfo.Utc) with
+        {
+            Accounts = [_account.Address],
+            Actions = _store.Actions,
+            Statuses = _status.Accounts,
+            RuleProblems = [],
+        });
+        Assert.DoesNotContain("problemy", report.Subject);
+        Assert.DoesNotContain("rozłączył", report.Html);
+    }
+
+    [Fact]
+    public async Task RepeatedBriefLossesAreCountedSeparately()
+    {
+        var worker = Worker(O2Rules());
+        await worker.CheckOnceAsync(Token);
+        for (var i = 0; i < 5; i++)
+        {
+            // Serwer zamknął połączenie milczące między sprawdzeniami; ponowienie po minucie łączy się od nowa.
+            _time.Advance(TimeSpan.FromMinutes(10));
+            _session.FailNextOpen = new IOException("serwer się rozłączył");
+            Assert.False((await worker.CheckOnceAsync(Token)).Success);
+            _time.Advance(TimeSpan.FromMinutes(1));
+            Assert.True((await worker.CheckOnceAsync(Token)).Success);
+        }
+
+        Assert.Equal(6, _connector.Connects);
+        Assert.Empty(_store.Actions);
+    }
+
+    [Fact]
+    public async Task OutageLongerThanLimitIsRecordedWithAllAttempts()
+    {
+        await RunOutageAsync(Worker(O2Rules()), [0, 1, 3, 8], 18);
+
+        Assert.All(_store.Actions, a => Assert.Equal(ActionKind.Error, a.Kind));
+        Assert.Equal([0, 1, 3, 8], _store.Actions.Select(a => (int)(a.At - Start).TotalMinutes));
+    }
+
+    [Fact]
+    public async Task OngoingOutageIsRecordedOnceItExceedsLimit()
+    {
+        var worker = Worker(O2Rules());
+        await RunOutageAsync(worker, [0, 1, 3, 8], null);
+        Assert.Empty(_store.Actions);
+
+        _time.Now = Start;
+        await RunOutageAsync(worker, [18, 33], 63);
+
+        Assert.Equal([0, 1, 3, 8, 18, 33], _store.Actions.Select(a => (int)(a.At - Start).TotalMinutes));
+    }
+
+    [Fact]
+    public async Task OutageLengthSurvivesConfigurationChange()
+    {
+        await RunOutageAsync(Worker(O2Rules()), [0, 1, 3, 8], null);
+
+        // Zmiana konfiguracji: nowa pętla konta, wspólny stan agenta.
+        _time.Now = Start;
+        await RunOutageAsync(Worker(O2Rules()), [16], null);
+
+        Assert.Equal(16, (int)(Assert.Single(_store.Actions).At - Start).TotalMinutes);
+    }
+
+    [Fact]
+    public async Task OtherErrorsAreRecordedImmediately()
+    {
+        var worker = Worker(O2Rules());
+        _connector.Failures.Enqueue(new InvalidOperationException("błąd programu"));
+
+        await worker.CheckOnceAsync(Token);
+        _time.Advance(TimeSpan.FromMinutes(1));
+        await worker.CheckOnceAsync(Token);
+
+        Assert.Contains("błąd programu", Assert.Single(_store.Actions).Message);
+    }
+
+    [Fact]
+    public async Task RejectedLoginDuringOutageIsRecordedImmediately()
+    {
+        var worker = Worker(O2Rules());
+        await RunOutageAsync(worker, [0], null);
+        _connector.Failures.Enqueue(new MailboxAuthenticationException("Logowanie nie powiodło się."));
+        _time.Advance(TimeSpan.FromMinutes(1));
+
+        await worker.CheckOnceAsync(Token);
+
+        Assert.Equal(2, _store.Actions.Count);
+        Assert.StartsWith("Logowanie odrzucone", _store.Actions[^1].Message);
     }
 
     [Fact]

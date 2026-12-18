@@ -39,6 +39,11 @@ public sealed record InboxStatus(uint UidValidity, uint UidNext, int Count);
 public interface IMailboxConnector
 {
     Task<IMailboxSession> ConnectAsync(AccountConfig account, CancellationToken cancellationToken);
+
+    /// <summary>
+    /// Czy błąd oznacza zerwane albo nieudane połączenie (sieć, serwer) – coś, co zwykle naprawia ponowne połączenie.
+    /// </summary>
+    bool IsConnectionLoss(Exception exception);
 }
 
 /// <summary>Połączenie z jedną skrzynką; wszystkie operacje dotyczą folderu Odebrane otwartego przez <see cref="OpenInboxAsync"/>.</summary>

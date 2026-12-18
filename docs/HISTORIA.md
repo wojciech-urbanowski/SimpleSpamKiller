@@ -3,6 +3,15 @@
 Dziennik prób na żywo i decyzji, z datami (najnowsze na górze). Stan obecny opisuje [ARCHITEKTURA.md](ARCHITEKTURA.md),
 plan – [ROADMAP.md](ROADMAP.md).
 
+## 2026-12-18 – krótkie zerwania poza raportem
+
+- Dziennik z Pi (00:01–11:33): 22 razy „The IMAP server has unexpectedly disconnected”, wszystkie na koncie testowym o2
+  sprawdzanym co 10 min bez IDLE. 15 zerwań wyszło na jaw przy sprawdzeniu po 10 min ciszy, 7 to nieudane ponowienia po
+  minucie lub dwóch. Seriami, bez stałego limitu czasu (między 08:42 a 11:33 połączenie przetrwało wszystkie czekania).
+  Agent za każdym razem połączył się sam; najdłuższa przerwa ok. 8 min. Pozostałe konta bez zerwań.
+- **Decyzja użytkownika:** raport pomija zerwania naprawione w ciągu 15 min, żeby „problemy” w temacie znaczyły prawdziwy
+  kłopot. Zostają w journalctl i dzienniku dziennym; nie liczy ich też licznik błędów w panelu (to samo źródło – SQLite).
+
 ## 2026-12-18 – wydanie v0.1.1
 
 - Na prośbę użytkownika: wersja 0.1.1 i tag `v0.1.1` – aktualizacja zależności, bez zmian w działaniu. Workflow wydania i CI

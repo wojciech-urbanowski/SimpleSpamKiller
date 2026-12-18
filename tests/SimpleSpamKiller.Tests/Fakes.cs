@@ -172,6 +172,8 @@ internal sealed class FakeConnector(FakeMailboxSession session) : IMailboxConnec
             return Task.FromException<IMailboxSession>(failure);
         return Task.FromResult<IMailboxSession>(session);
     }
+
+    public bool IsConnectionLoss(Exception exception) => exception is IOException;
 }
 
 internal sealed class InMemoryAgentStore : SimpleSpamKiller.Core.Agent.IAgentStore

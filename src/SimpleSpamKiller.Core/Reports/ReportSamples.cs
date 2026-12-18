@@ -21,10 +21,12 @@ public static class ReportSamples
             new(now.AddHours(-7), first, ActionKind.TestMatch, "lottery", "Loterie (na próbę)", "Zespół Rewards Vault <noreply@ys.example>",
                 "Dziś może być Twój szczęśliwy dzień!", now.AddHours(-7)),
             new(now.AddHours(-12), first, ActionKind.MarkedRead, "old-unread", "Stare nieprzeczytane", Count: 14),
-            new(now.AddHours(-6), second, ActionKind.Error, Message: "IOException: Połączenie zostało przerwane przez serwer."),
             new(now.AddHours(-2), second, ActionKind.Error, Message: "Logowanie odrzucone: Logowanie nie powiodło się."),
             new(now.AddHours(-1), second, ActionKind.Error, Message: "Logowanie odrzucone: Logowanie nie powiodło się."),
         };
+        // Przerwa dłuższa niż AccountWorker.BriefOutage – krótszych w raporcie nie ma.
+        actions.AddRange(new[] { 0, 1, 3, 8, 18 }.Select(minute => new ActionRecord(
+            now.AddHours(-6).AddMinutes(minute), second, ActionKind.Error, Message: "IOException: Połączenie zostało przerwane przez serwer.")));
         var statuses = new List<AccountStatus>
         {
             new(first, "IDLE, pełne sprawdzenie co 2 min", now.AddMinutes(-1), now.AddMinutes(-1), null, null, 0),

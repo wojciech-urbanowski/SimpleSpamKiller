@@ -1,3 +1,4 @@
+using System.Net.Sockets;
 using MailKit;
 using MailKit.Net.Imap;
 using MailKit.Search;
@@ -38,6 +39,16 @@ public sealed class ImapMailboxConnector : IMailboxConnector
             throw;
         }
     }
+
+    /// <summary>Anulowanie to tu przekroczony czas polecenia – zatrzymanie agenta pętla konta rozpoznaje wcześniej.</summary>
+    public bool IsConnectionLoss(Exception exception) => exception switch
+    {
+        IOException or SocketException or TimeoutException or OperationCanceledException => true,
+        ImapProtocolException or ServiceNotConnectedException => true,
+        // Serwer rozłączył się w trakcie uzgadniania TLS; błędny certyfikat ma inną przyczynę i zerwaniem nie jest.
+        SslHandshakeException { InnerException: IOException or SocketException } => true,
+        _ => false,
+    };
 }
 
 /// <summary>Połączenie z jedną skrzynką: operacje na folderze Odebrane i przenoszenie do folderu spamu.</summary>
