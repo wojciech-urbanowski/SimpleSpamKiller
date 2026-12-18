@@ -3,6 +3,21 @@
 Dziennik prób na żywo i decyzji, z datami (najnowsze na górze). Stan obecny opisuje [ARCHITEKTURA.md](ARCHITEKTURA.md),
 plan – [ROADMAP.md](ROADMAP.md).
 
+## 2026-12-18 – przegląd zależności
+
+- Na prośbę użytkownika podbite: MailKit 5.0.0 → 5.1.1 (z MimeKit.Core 5.1.1), Microsoft.Data.Sqlite 11.0.0 → 11.0.1,
+  Microsoft.NET.Test.Sdk 18.12.0 → 18.13.0. Pozostałe pakiety, akcje GitHub (wersje główne) i `qrcode-generator` są
+  najnowsze; natywne SQLite zostaje na 3.53.4 – dobiera je SQLitePCLRaw.
+- MailKit/MimeKit 5.0.0 mają ogłoszone podatności (m.in. GHSA-qw4g-fx3x-rp2g, GHSA-8v94-wrm4-2848, GHSA-37vp-jm53-prgg),
+  których `dotnet list package --vulnerable` jeszcze nie pokazywał. Agent nie używa dotkniętych ścieżek (nie szuka po
+  nagłówkach, łączy się od razu przez TLS). Zmiany zachowania w 5.1 (sortowanie `Arrival`, adresy bez domeny) nie wymagały
+  zmian w kodzie.
+- Próba na koncie testowym o2 z MailKit 5.1.1 przeszła: przenoszenie, tryb próbny, oznaczanie starych, rozszerzenia serwera
+  (169 testów zaliczonych, pominięte 3 próby SQL w chmurze i test w Node). Dłuższe IDLE i wysyłka raportu nie były
+  sprawdzane na żywo.
+- Runtime .NET 11.0.1 (2026-12-08) to wydanie z poprawkami bezpieczeństwa, m.in. CVE-2026-133284 (sprawdzanie certyfikatów
+  TLS na Linuksie); na Pi aktualizuje się go osobno (INSTALACJA.md).
+
 ## 2026-12-10 – wdrożenie: prawdziwy projekt i agent na Pi
 
 - Prawdziwy projekt Supabase (to samo konto co próbny): pierwsze połączenie odrzucone przez pooler („tenant/user … not
