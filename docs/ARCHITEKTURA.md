@@ -112,6 +112,10 @@ Uwagi ze starego programu (odtworzone z DLL, kodu źródłowego nie było):
     tylko w dzienniku programu – bez wpisu w SQLite, więc nie ma go w raporcie ani w liczniku błędów w panelu. Dłuższa
     przerwa jest zapisywana ze wszystkimi próbami; odrzucone logowanie i błędy inne niż zerwanie
     (`IMailboxConnector.IsConnectionLoss`) – od razu.
+  - **Zerwanie przy pobieraniu treści** przerywa całe sprawdzenie: ostatni UID się nie przesuwa, nic nie jest przenoszone
+    ani zapisywane, a ponowienie ocenia te same wiadomości od nowa. Wiadomość, przy której połączenie zerwało się 3 razy
+    (`MaxLossesPerMessage`), jest pomijana z wpisem błędu – inaczej zatrzymałaby konto na stałe. Inny błąd jednej
+    wiadomości nie zatrzymuje pozostałych.
 - **Stan konta** w SQLite: `UIDVALIDITY`, ostatni sprawdzony UID i skrót reguł (`RuleSet.Fingerprint`). Zmiana
   `UIDVALIDITY` → przegląd okna wstecznego.
 - **Przegląd wsteczny:** przy pierwszym sprawdzeniu konta i po każdej zmianie reguł (inny skrót: definicja, tryb, parametry)

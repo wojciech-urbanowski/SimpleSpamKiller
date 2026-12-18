@@ -259,6 +259,70 @@ public class AccountWorkerTests
         Assert.StartsWith("Logowanie odrzucone", _store.Actions[^1].Message);
     }
 
+    private static RuleSet BodyRules() => RuleSet.Compile(
+    [
+        Rule.Instance("sender-and-body-contains-any", new { sender = "olx.pl", fragments = new[] { "://rb.gy/" } }),
+        Rule.Instance("subject-ends-with", new { text = " /o2" }),
+    ]);
+
+    private static FakeMessage OlxSpam(uint uid) => new()
+    {
+        Uid = uid,
+        From = [new MessageSender("OLX", "noreply@olx.pl")],
+        Body = "Odbierz płatność: https://rb.gy/abc",
+        BodyError = new IOException("serwer się rozłączył"),
+    };
+
+    [Fact]
+    public async Task ConnectionLossWhileReadingBodyDoesNotSkipMessage()
+    {
+        var worker = Worker(BodyRules());
+        _session.Inbox.Add(FakeMessage.FromSender(4, "Jan", "jan@example.com"));
+        await worker.CheckOnceAsync(Token);
+        var spam = OlxSpam(6);
+        _session.Inbox.Add(new FakeMessage { Uid = 5, Subject = "Promocja /o2" });
+        _session.Inbox.Add(spam);
+
+        var lost = await worker.CheckOnceAsync(Token);
+
+        Assert.False(lost.Success);
+        Assert.Equal(4u, _store.States[_account.Address].LastUid);
+        Assert.Empty(_session.Moved);
+
+        spam.BodyError = null;
+        _time.Advance(TimeSpan.FromMinutes(1));
+        Assert.True((await worker.CheckOnceAsync(Token)).Success);
+
+        Assert.Equal([5u, 6u], _session.Moved);
+        Assert.Equal(6u, _store.States[_account.Address].LastUid);
+        Assert.Equal([ActionKind.Moved, ActionKind.Moved], _store.Actions.Select(a => a.Kind));
+    }
+
+    [Fact]
+    public async Task MessageThatAlwaysBreaksConnectionIsSkippedAndReported()
+    {
+        var worker = Worker(BodyRules());
+        var first = OlxSpam(5);
+        var second = OlxSpam(6);
+        _session.Inbox.Add(first);
+        _session.Inbox.Add(second);
+        _session.Inbox.Add(new FakeMessage { Uid = 7, Subject = "Promocja /o2" });
+
+        for (var i = 0; i < 6; i++)
+        {
+            Assert.False((await worker.CheckOnceAsync(Token)).Success);
+            _time.Advance(TimeSpan.FromMinutes(1));
+        }
+
+        Assert.True((await worker.CheckOnceAsync(Token)).Success);
+
+        Assert.Equal([3, 3], new[] { first.BodyFetches, second.BodyFetches });
+        Assert.Equal([7u], _session.Moved);
+        Assert.Equal(7u, _store.States[_account.Address].LastUid);
+        Assert.Equal(2, _store.Actions.Count(a => a.Kind == ActionKind.Error && a.Message!.Contains("pominięta")));
+        Assert.Single(_store.Actions, a => a.Kind == ActionKind.Moved);
+    }
+
     [Fact]
     public async Task MarkOldReadRunsHourlyNotOnEveryCheck()
     {

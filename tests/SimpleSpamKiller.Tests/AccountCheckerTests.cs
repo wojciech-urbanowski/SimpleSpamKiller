@@ -9,7 +9,7 @@ public class AccountCheckerTests
 {
     private static readonly DateTimeOffset Now = new(2026, 12, 8, 12, 0, 0, TimeSpan.Zero);
 
-    private readonly AccountChecker _checker = new(new FixedTime(Now));
+    private readonly AccountChecker _checker = new(new FixedTime(Now), e => e is IOException);
 
     private static CancellationToken Token => TestContext.Current.CancellationToken;
 
@@ -154,7 +154,7 @@ public class AccountCheckerTests
     public async Task BodyErrorIsRecordedAndCheckGoesOn()
     {
         var session = new FakeMailboxSession();
-        session.Inbox.Add(new FakeMessage { Uid = 1, From = [new MessageSender("OLX", "noreply@olx.pl")], BodyError = new IOException("zerwane połączenie") });
+        session.Inbox.Add(new FakeMessage { Uid = 1, From = [new MessageSender("OLX", "noreply@olx.pl")], BodyError = new FormatException("zepsuta treść") });
         session.Inbox.Add(new FakeMessage { Uid = 2, Subject = "x /o2" });
         var rules = RuleSet.Compile(
         [
@@ -165,7 +165,7 @@ public class AccountCheckerTests
         var result = await _checker.CheckAsync(session, rules, new CheckOptions(new ScanScope.Window(7)), Token);
 
         Assert.Equal([2u], session.Moved);
-        Assert.Contains("zerwane połączenie", Assert.Single(result.Errors));
+        Assert.Contains("zepsuta treść", Assert.Single(result.Errors));
     }
 
     [Fact]

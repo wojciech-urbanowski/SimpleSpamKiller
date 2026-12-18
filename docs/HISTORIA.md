@@ -3,6 +3,15 @@
 Dziennik prób na żywo i decyzji, z datami (najnowsze na górze). Stan obecny opisuje [ARCHITEKTURA.md](ARCHITEKTURA.md),
 plan – [ROADMAP.md](ROADMAP.md).
 
+## 2026-12-18 – zerwanie przy pobieraniu treści nie pomija wiadomości
+
+- Błąd znaleziony w kodzie przy okazji zerwań na Pi: zerwane połączenie przy pobieraniu treści (reguły treściowe, np. OLX)
+  było liczone jak błąd jednej wiadomości. Jeśli potem nic już nie wołało serwera, sprawdzenie kończyło się sukcesem,
+  zapisany UID przeskakiwał tę wiadomość i agent do niej nie wracał. W dzienniku z Pi takiego przypadku nie było.
+- Teraz zerwanie przerywa całe sprawdzenie, a ponowienie zaczyna od tego samego UID. Wiadomość, która zrywa połączenie za
+  każdym razem, po 3 próbach jest pomijana i zgłaszana w raporcie. Testy na atrapach najpierw odtworzyły błąd; próby na
+  żywo na koncie testowym o2 przeszły (182 zaliczone, 4 pominięte), samego zerwania na żywo nie wywoływano.
+
 ## 2026-12-18 – krótkie zerwania poza raportem
 
 - Dziennik z Pi (00:01–11:33): 22 razy „The IMAP server has unexpectedly disconnected”, wszystkie na koncie testowym o2

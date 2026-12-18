@@ -56,7 +56,7 @@ public class ImapLiveTests
                 await inbox.AppendAsync(new AppendRequest(message, MessageFlags.None, delivered), Token);
             }
 
-            var checker = new AccountChecker(TimeProvider.System);
+            var checker = new AccountChecker(TimeProvider.System, connector.IsConnectionLoss);
 
             // Najpierw tryb próbny: dopasowania są, zmian nie ma.
             var dry = await checker.CheckAsync(session, rules, new CheckOptions(new ScanScope.Window(1), DryRun: true), Token);

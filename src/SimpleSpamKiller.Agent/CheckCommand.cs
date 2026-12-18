@@ -83,7 +83,7 @@ internal static class CheckCommand
             $"{rules.MarkOldReadRules.Count} „oznacz stare”{(dryRun ? " – TRYB PRÓBNY, nic nie zostanie zmienione" : "")}.");
 
         var connector = new ImapMailboxConnector();
-        var checker = new AccountChecker(TimeProvider.System);
+        var checker = new AccountChecker(TimeProvider.System, connector.IsConnectionLoss);
         var options = new CheckOptions(new ScanScope.Window(days ?? config.LookBackDays), dryRun);
         var failed = rules.Problems.Count > 0;
         foreach (var account in accounts)

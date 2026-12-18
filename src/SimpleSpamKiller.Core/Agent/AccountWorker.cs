@@ -42,7 +42,7 @@ public sealed class AccountWorker(
     /// </summary>
     public static readonly TimeSpan BriefOutage = TimeSpan.FromMinutes(15);
 
-    private readonly AccountChecker _checker = new(time);
+    private readonly AccountChecker _checker = new(time, connector.IsConnectionLoss);
 
     /// <summary>Zerwania z trwającej przerwy, o których jeszcze nie wiadomo, czy potrwa dłużej niż <see cref="BriefOutage"/>.</summary>
     private readonly List<ActionRecord> _heldErrors = [];

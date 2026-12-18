@@ -30,7 +30,7 @@ internal sealed class FakeMessage : IMessageView
 
     public string Body { get; init; } = string.Empty;
 
-    public Exception? BodyError { get; init; }
+    public Exception? BodyError { get; set; }
 
     public int BodyFetches { get; private set; }
 

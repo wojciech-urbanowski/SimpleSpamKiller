@@ -30,10 +30,20 @@ public sealed record CheckOptions(ScanScope Scope, bool DryRun = false, bool Mar
 /// przeniesienie dopasowanych do spamu, reguły „oznacz stare jako przeczytane”. Nie zna IMAP – działa na
 /// <see cref="IMailboxSession"/>, więc testuje się na atrapie.
 /// </summary>
-public sealed class AccountChecker(TimeProvider time)
+/// <param name="isConnectionLoss">Czy błąd to zerwane połączenie (<see cref="IMailboxConnector.IsConnectionLoss"/>).</param>
+public sealed class AccountChecker(TimeProvider time, Func<Exception, bool> isConnectionLoss)
 {
     /// <summary>Ile wiadomości pobierać jednym poleceniem.</summary>
     public const int FetchBatchSize = 50;
+
+    /// <summary>
+    /// Po tylu zerwaniach połączenia przy ocenie tej samej wiadomości sprawdzenie ją pomija (z wpisem błędu) – inaczej
+    /// jedna wiadomość, na której serwer zawsze się rozłącza, zatrzymałaby konto na stałe.
+    /// </summary>
+    public const int MaxLossesPerMessage = 3;
+
+    /// <summary>Zerwania połączenia przy ocenie wiadomości (UID → ile razy) od ostatniego udanego sprawdzenia.</summary>
+    private readonly Dictionary<uint, int> _losses = [];
 
     public async Task<AccountCheckResult> CheckAsync(
         IMailboxSession session,
@@ -62,6 +72,12 @@ public sealed class AccountChecker(TimeProvider time)
             {
                 result.Scanned++;
                 result.LastUid = Math.Max(result.LastUid, message.Uid);
+                if (_losses.GetValueOrDefault(message.Uid) >= MaxLossesPerMessage)
+                {
+                    result.Errors.Add($"Wiadomość {MessageInfo.Of(message)}: pominięta – przy pobieraniu treści połączenie zerwało się {MaxLossesPerMessage} razy.");
+                    continue;
+                }
+
                 try
                 {
                     var active = await FirstMatchAsync(rules.ActiveMessageRules, message, cancellationToken).ConfigureAwait(false);
@@ -75,6 +91,12 @@ public sealed class AccountChecker(TimeProvider time)
                     var test = await FirstMatchAsync(rules.TestMessageRules, message, cancellationToken).ConfigureAwait(false);
                     if (test is not null)
                         result.TestMatches.Add(new RuleHit(MessageInfo.Of(message), test.Id, test.Name));
+                }
+                catch (Exception e) when (isConnectionLoss(e))
+                {
+                    // Całe sprawdzenie od nowa: zwykły wynik przesunąłby LastUid za wiadomość, której nie oceniono.
+                    _losses[message.Uid] = _losses.GetValueOrDefault(message.Uid) + 1;
+                    throw;
                 }
                 catch (Exception e) when (e is not OperationCanceledException)
                 {
@@ -96,6 +118,7 @@ public sealed class AccountChecker(TimeProvider time)
             result.MarkedRead.Add(new MarkReadResult(rule.Id, rule.Name, rule.Days, unseen.Count, applied));
         }
 
+        _losses.Clear();
         return result;
     }
 
