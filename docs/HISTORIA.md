@@ -3,6 +3,13 @@
 Dziennik prób na żywo i decyzji, z datami (najnowsze na górze). Stan obecny opisuje [ARCHITEKTURA.md](ARCHITEKTURA.md),
 plan – [ROADMAP.md](ROADMAP.md).
 
+## 2026-12-23 – wydanie v0.1.3
+
+- Na prośbę użytkownika: wersja 0.1.3 i tag `v0.1.3` – MailKit 5.2.0 (niżej), bez zmian w działaniu. CI i workflow wydania
+  przeszły (testy, próba instalacji na `ubuntu-24.04-arm`); pliki pobrane spod `releases/latest/download/…`, sumy zgodne,
+  w paczce MailKit i MimeKit.Core 5.2.0. Wymagania bez zmian: .NET Runtime 11.0.0 lub nowszy 11.x.
+- Wysyłka raportu z MailKit 5.2.0 niesprawdzona na żywo – pokaże ją pierwszy raport z Pi po aktualizacji.
+
 ## 2026-12-23 – przegląd zależności
 
 - Na prośbę użytkownika podbity MailKit 5.1.1 → 5.2.0 (z MimeKit.Core 5.2.0), kod bez zmian. Pozostałe pakiety, akcje
