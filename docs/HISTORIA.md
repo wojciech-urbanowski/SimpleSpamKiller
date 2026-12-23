@@ -3,6 +3,18 @@
 Dziennik prób na żywo i decyzji, z datami (najnowsze na górze). Stan obecny opisuje [ARCHITEKTURA.md](ARCHITEKTURA.md),
 plan – [ROADMAP.md](ROADMAP.md).
 
+## 2026-12-23 – przegląd zależności
+
+- Na prośbę użytkownika podbity MailKit 5.1.1 → 5.2.0 (z MimeKit.Core 5.2.0), kod bez zmian. Pozostałe pakiety, akcje
+  GitHub (wersje główne), `qrcode-generator` i runtime .NET (11.0.1) są najnowsze.
+- 5.2.0 naprawia podatności ogłoszone 2026-12-22. Agenta może dotyczyć GHSA-6c7g-q9xg-mxxp (kwadratowy koszt głęboko
+  zagnieżdżonego BODYSTRUCTURE), bo pobiera BODYSTRUCTURE każdej sprawdzanej wiadomości; czy o2 oddałoby tak zagnieżdżoną
+  strukturę, nie sprawdzano. Pozostałe dotyczą S/MIME i TNEF (nieużywane), wczytywania całych wiadomości (agent pobiera
+  tylko części tekstowe), .NET Framework oraz wrogiego serwera przy NTLM.
+- Próby: 180 testów lokalnych i 2 na żywo na koncie testowym o2 zaliczone; równolegle `run --dry-run --minutes 1` bez sekcji
+  raportu – agent zauważył przez IDLE pocztę włożoną przez testy. Pominięte 3 próby SQL w chmurze i test w Node (robi go
+  CI). Dłuższe IDLE i wysyłka raportu z tą wersją nie były sprawdzane na żywo.
+
 ## 2026-12-18 – wydanie v0.1.2
 
 - Na prośbę użytkownika: wersja 0.1.2 i tag `v0.1.2` – dwie zmiany opisane niżej (krótkie zerwania poza raportem, bez
